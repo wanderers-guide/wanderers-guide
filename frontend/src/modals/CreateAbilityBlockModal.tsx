@@ -18,6 +18,7 @@ import {
   Title,
   Badge,
   ScrollArea,
+  useMantineTheme,
 } from '@mantine/core';
 import _, { set } from 'lodash';
 import { useState } from 'react';
@@ -45,9 +46,10 @@ export function CreateAbilityBlockModal(props: {
   onCancel: () => void;
 }) {
   const [loading, setLoading] = useState(false);
+  const theme = useMantineTheme();
 
   const [openedAdditional, { toggle: toggleAdditional }] = useDisclosure(false);
-  const [openedAdvanced, { toggle: toggleAdvanced }] = useDisclosure(false);
+  const [openedOperations, { toggle: toggleOperations }] = useDisclosure(false);
 
   const { data, isFetching } = useQuery({
     queryKey: [`get-ability-block-${props.editId}`],
@@ -150,9 +152,10 @@ export function CreateAbilityBlockModal(props: {
           paddingRight: 2,
         },
       }}
-      size={openedAdvanced ? 'xl' : 'md'}
+      size={openedOperations ? 'xl' : 'md'}
       closeOnClickOutside={false}
       closeOnEscape={false}
+      keepMounted={false}
     >
       <ScrollArea h={`min(80vh, ${EDIT_MODAL_HEIGHT}px)`} pr={14}>
         <LoadingOverlay visible={loading || isFetching} />
@@ -212,7 +215,7 @@ export function CreateAbilityBlockModal(props: {
                     Misc. Sections
                   </Button>
                   {miscSectionCount && miscSectionCount > 0 && (
-                    <Badge variant='light' color='blue' size='xs'>
+                    <Badge variant='light' color={theme.primaryColor} size='xs'>
                       {miscSectionCount}
                     </Badge>
                   )}
@@ -334,23 +337,23 @@ export function CreateAbilityBlockModal(props: {
               label={
                 <Group gap={3} wrap='nowrap'>
                   <Button
-                    variant={openedAdvanced ? 'light' : 'subtle'}
+                    variant={openedOperations ? 'light' : 'subtle'}
                     size='compact-sm'
                     color='gray.6'
                   >
                     Operations
                   </Button>
                   {form.values.operations && form.values.operations.length > 0 && (
-                    <Badge variant='light' color='blue' size='xs'>
+                    <Badge variant='light' color={theme.primaryColor} size='xs'>
                       {form.values.operations.length}
                     </Badge>
                   )}
                 </Group>
               }
               labelPosition='left'
-              onClick={toggleAdvanced}
+              onClick={toggleOperations}
             />
-            <Collapse in={openedAdvanced}>
+            <Collapse in={openedOperations}>
               <Stack gap={10}>
                 <OperationSection
                   title={
