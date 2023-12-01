@@ -84,6 +84,7 @@ export function CreateClassModal(props: {
       name: '',
       rarity: 'COMMON' as Rarity,
       description: '',
+      skill_training_base: 0,
       operations: [] as Operation[] | undefined,
       trait_id: -1,
       artwork_url: '',
@@ -155,6 +156,14 @@ export function CreateClassModal(props: {
                 {...form.getInputProps('rarity')}
               />
             </Group>
+
+            <NumberInput
+              label='Skill Training Base'
+              placeholder='Number + Int mod skills to be trained in'
+              min={0}
+              max={9}
+              {...form.getInputProps('skill_training_base')}
+            />
 
             <TextInput
               defaultValue={form.values.artwork_url ?? ''}
