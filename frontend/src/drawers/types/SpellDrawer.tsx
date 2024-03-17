@@ -1,3 +1,4 @@
+import { characterState } from '@atoms/characterAtoms';
 import { ActionSymbol } from '@common/Actions';
 import IndentedText from '@common/IndentedText';
 import RichText from '@common/RichText';
@@ -6,12 +7,16 @@ import { TEXT_INDENT_AMOUNT } from '@constants/data';
 import { fetchContentById } from '@content/content-store';
 import { isActionCost } from '@content/content-utils';
 import { Title, Text, Image, Loader, Group, Divider, Stack, Box, Flex } from '@mantine/core';
+import { isCantrip } from '@spells/spell-utils';
 import { useQuery } from '@tanstack/react-query';
 import { AbilityBlock, Spell } from '@typing/content';
 import { convertCastToActionCost } from '@utils/actions';
+import { useRecoilValue } from 'recoil';
 
 export function SpellDrawerTitle(props: { data: { id: number } }) {
   const id = props.data.id;
+
+  const character = useRecoilValue(characterState);
 
   const { data: spell } = useQuery({
     queryKey: [`find-spell-${id}`, { id }],
@@ -24,6 +29,13 @@ export function SpellDrawerTitle(props: { data: { id: number } }) {
   });
 
   const cast = spell?.cast ?? '';
+
+  let rankTitle = 'Spell';
+  let rank = spell?.rank;
+  if (spell && character && isCantrip(spell)) {
+    rankTitle = 'Cantrip';
+    rank = Math.floor((character.level ?? 1) / 2);
+  }
 
   return (
     <>
@@ -39,7 +51,7 @@ export function SpellDrawerTitle(props: { data: { id: number } }) {
               </Box>
             )}
           </Group>
-          <Text style={{ textWrap: 'nowrap' }}>Spell {spell.rank}</Text>
+          <Text style={{ textWrap: 'nowrap' }}>{rankTitle} {rank}</Text>
         </Group>
       )}
     </>
