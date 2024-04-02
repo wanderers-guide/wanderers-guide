@@ -28,6 +28,7 @@ import { JSONContent } from '@tiptap/react';
 import { Ancestry, Rarity } from '@typing/content';
 import { Operation } from '@typing/operations';
 import { isValidImage } from '@utils/images';
+import useRefresh from '@utils/use-refresh';
 import { useState } from 'react';
 
 export function CreateAncestryModal(props: {
@@ -55,12 +56,15 @@ export function CreateAncestryModal(props: {
         ...ancestry,
       });
       form.reset();
+      refreshDisplayDescription();
 
       return ancestry;
     },
     enabled: props.editId !== undefined && props.editId !== -1,
     refetchOnWindowFocus: false,
   });
+
+  const [displayDescription, refreshDisplayDescription] = useRefresh();
 
   const [description, setDescription] = useState<JSONContent>();
   const [isValidImageURL, setIsValidImageURL] = useState(true);
@@ -153,7 +157,7 @@ export function CreateAncestryModal(props: {
               error={isValidImageURL ? false : 'Invalid URL'}
             />
 
-            {(description || form.values.description) && (
+            {displayDescription && (
               <RichTextInput
                 label='Description'
                 required
