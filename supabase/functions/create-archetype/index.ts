@@ -56,6 +56,9 @@ serve(async (req: Request) => {
         name: `${name} Archetype`,
         description: `This indicates content from the ${name.toLowerCase()} archetype.`,
         content_source_id,
+        meta_data: {
+          archetype_trait: true,
+        },
       });
     }
 
