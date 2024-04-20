@@ -3228,16 +3228,16 @@ COPY public.ancestry (id, created_at, name, rarity, description, trait_id, artwo
 -- Data for Name: archetype; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.archetype (id, created_at, name, rarity, description, trait_id, artwork_url, content_source_id, version, dedication_feat_id) FROM stdin;
-1	2024-04-02 05:08:42.569849+00	Bard	COMMON	A muse has called you to dabble in occult lore, allowing you to cast a few spells. The deeper you delve, the more powerful your performances become.	2491		1	1.0	19926
-2	2024-04-02 05:09:46.536533+00	Cleric	COMMON	You are an ordained priest of your deity and have even learned how to cast a few divine spells. Though your main training lies elsewhere, your religious calling provides you divine gifts.	2492		1	1.0	19997
-3	2024-04-02 05:10:05.291886+00	Druid	COMMON	You have entered a druidic circle and learned a few of the order’s secrets, granting you primal power.	2493		1	1.0	20085
-5	2024-04-02 05:12:35.918135+00	Fighter	COMMON	You have spent time learning the art of warfare, increasing your skill with martial arms and at wearing armor. With further training, you can become a true combat specialist.	2495		1	1.0	20156
-6	2024-04-02 05:12:57.472306+00	Ranger	COMMON	You have studied hunting, tracking, and wilderness survival, adding a ranger’s tools to your skill set. Your keen eyes while hunting prey help gather more information.	2496		1	1.0	20457
-7	2024-04-02 05:13:14.404636+00	Rogue	COMMON	You’ve learned to sneak, steal, and disable traps. With time and luck, you’ll become capable of moving through the shadows, striking unseen, and escaping without notice.	2497		1	1.0	20499
-8	2024-04-02 05:13:31.501199+00	Witch	COMMON	You have heard the whispers of a distant patron, who sent an emissary to teach you powerful magic.	2498		1	1.0	20711
-9	2024-04-02 05:13:50.088472+00	Wizard	COMMON	You have dabbled in the arcane arts and, through discipline and academic study, learned how to cast a few spells.	2499		1	1.0	20717
-11	2024-04-18 18:23:31.151734+00	Curse Maelstrom	RARE	Some folks are ridden with bad luck: the rations they were counting on turn out to be spoiled, the ship they were hoping to catch sinks in the harbor, or the new home they bought is destroyed by a rampaging golem. Most know that they are cursed, feeling an emptiness in their soul that weighs upon them, gnawing at their confidence and shrouding their ambitions. Sometimes, these curse maelstroms learn to control and channel their curse; you are one such unfortunate soul.  \n  \nYou have a powerful curse living deep within you. You might have been able to restrain your curse for the most part, but it flares up occasionally and tempts you with the power to curse your foes, should you allow it to exert itself. Why should you be the only one who has to endure a cursed life when others have so clearly earned such woe?  \n  \nLiving with a curse every day, you become intimately familiar with the workings of curses, getting a sense of when bad luck is about to befall those around you. You might try to avoid further bad fortune—which rarely pans out as you'd like—or you could come to terms with your lot in life and regard your curse as something akin to an old friend. Either way, fate cares little.  \n  \nMisery loves company, so your curse can even be a beacon for more misfortune. You might have multiple curses all tied to you, all fighting to make your life as hellish as possible.	2542		12	1.0	21359
+COPY public.archetype (id, created_at, name, rarity, description, trait_id, artwork_url, content_source_id, version, dedication_feat_id, uuid) FROM stdin;
+1	2024-04-02 05:08:42.569849+00	Bard	COMMON	A muse has called you to dabble in occult lore, allowing you to cast a few spells. The deeper you delve, the more powerful your performances become.	2491		1	1.0	19926	1
+2	2024-04-02 05:09:46.536533+00	Cleric	COMMON	You are an ordained priest of your deity and have even learned how to cast a few divine spells. Though your main training lies elsewhere, your religious calling provides you divine gifts.	2492		1	1.0	19997	2
+3	2024-04-02 05:10:05.291886+00	Druid	COMMON	You have entered a druidic circle and learned a few of the order’s secrets, granting you primal power.	2493		1	1.0	20085	3
+5	2024-04-02 05:12:35.918135+00	Fighter	COMMON	You have spent time learning the art of warfare, increasing your skill with martial arms and at wearing armor. With further training, you can become a true combat specialist.	2495		1	1.0	20156	4
+6	2024-04-02 05:12:57.472306+00	Ranger	COMMON	You have studied hunting, tracking, and wilderness survival, adding a ranger’s tools to your skill set. Your keen eyes while hunting prey help gather more information.	2496		1	1.0	20457	5
+7	2024-04-02 05:13:14.404636+00	Rogue	COMMON	You’ve learned to sneak, steal, and disable traps. With time and luck, you’ll become capable of moving through the shadows, striking unseen, and escaping without notice.	2497		1	1.0	20499	6
+8	2024-04-02 05:13:31.501199+00	Witch	COMMON	You have heard the whispers of a distant patron, who sent an emissary to teach you powerful magic.	2498		1	1.0	20711	7
+9	2024-04-02 05:13:50.088472+00	Wizard	COMMON	You have dabbled in the arcane arts and, through discipline and academic study, learned how to cast a few spells.	2499		1	1.0	20717	8
+11	2024-04-18 18:23:31.151734+00	Curse Maelstrom	RARE	Some folks are ridden with bad luck: the rations they were counting on turn out to be spoiled, the ship they were hoping to catch sinks in the harbor, or the new home they bought is destroyed by a rampaging golem. Most know that they are cursed, feeling an emptiness in their soul that weighs upon them, gnawing at their confidence and shrouding their ambitions. Sometimes, these curse maelstroms learn to control and channel their curse; you are one such unfortunate soul.  \n  \nYou have a powerful curse living deep within you. You might have been able to restrain your curse for the most part, but it flares up occasionally and tempts you with the power to curse your foes, should you allow it to exert itself. Why should you be the only one who has to endure a cursed life when others have so clearly earned such woe?  \n  \nLiving with a curse every day, you become intimately familiar with the workings of curses, getting a sense of when bad luck is about to befall those around you. You might try to avoid further bad fortune—which rarely pans out as you'd like—or you could come to terms with your lot in life and regard your curse as something akin to an old friend. Either way, fate cares little.  \n  \nMisery loves company, so your curse can even be a beacon for more misfortune. You might have multiple curses all tied to you, all fighting to make your life as hellish as possible.	2542		12	1.0	21359	9
 \.
 
 
@@ -7311,12 +7311,12 @@ COPY public.spell (id, created_at, name, rank, traditions, rarity, "cast", trait
 -- Data for Name: versatile_heritage; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.versatile_heritage (id, created_at, name, rarity, description, trait_id, artwork_url, content_source_id, version, heritage_id) FROM stdin;
-2	2024-04-05 19:25:18.29699+00	Aiuvarin	COMMON		1489		1	1.0	20720
-4	2024-04-05 19:26:22.826562+00	Changeling	UNCOMMON		1434		1	1.0	20729
-1	2024-04-05 19:24:28.617359+00	Dromaar	COMMON		1512		1	1.0	20733
-3	2024-04-05 19:25:54.298539+00	Nephilim	UNCOMMON		1451		1	1.0	20745
-5	2024-04-19 01:46:51.216905+00	Talos	UNCOMMON		2549		15	1.0	21716
+COPY public.versatile_heritage (id, created_at, name, rarity, description, trait_id, artwork_url, content_source_id, version, heritage_id, uuid) FROM stdin;
+2	2024-04-05 19:25:18.29699+00	Aiuvarin	COMMON		1489		1	1.0	20720	1
+4	2024-04-05 19:26:22.826562+00	Changeling	UNCOMMON		1434		1	1.0	20729	2
+1	2024-04-05 19:24:28.617359+00	Dromaar	COMMON		1512		1	1.0	20733	3
+3	2024-04-05 19:25:54.298539+00	Nephilim	UNCOMMON		1451		1	1.0	20745	4
+5	2024-04-19 01:46:51.216905+00	Talos	UNCOMMON		2549		15	1.0	21716	5
 \.
 
 
