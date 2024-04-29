@@ -3820,7 +3820,6 @@ COPY public.trait (id, created_at, name, description, meta_data, content_source_
 2755	2024-04-19 03:35:02.337679+00	Thrown 15 ft.		{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	1	1927279862433112
 2549	2024-04-19 01:31:55.006133+00	Talos	Taloses are planar scions descended from zuhras.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": true, "archetype_trait": false, "versatile_heritage_trait": true}	15	4370899424285759
 2553	2024-04-19 01:55:06.95899+00	Figurehead		\N	15	8346808168213737
-2996	2024-04-24 16:35:30.575976+00	Assassin Archetype	This indicates content from the assassin archetype.	{"archetype_trait": true}	14	2462363033295433
 1537	2023-12-03 18:50:15.084641+00	Trip	You can use this weapon to [Trip](link_action_19865) with the Athletics skill even if you don’t have a free hand. This uses the weapon’s reach (if different from your own) and adds the weapon’s item bonus to attack rolls as an item bonus to the Athletics check. If you critically fail a check to [Trip](link_action_19865) using the weapon, you can drop the weapon to take the effects of a failure instead of a critical failure.	{"important": true, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	1	7975732171563468
 2756	2024-04-19 03:35:21.266809+00	Thrown 5 ft.		{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	1	7199849318104272
 2558	2024-04-19 01:55:32.707137+00	Bottled Breath		\N	15	5921821646283608
@@ -3857,7 +3856,6 @@ COPY public.trait (id, created_at, name, description, meta_data, content_source_
 2896	2024-04-19 04:21:20.72238+00	Shield Throw 20		\N	16	4636467218140761
 2963	2024-04-22 02:45:55.095126+00	Poppet	This indicates content from the poppet ancestry.	{"ancestry_trait": true}	23	4356113001200096
 2913	2024-04-19 20:53:56.437887+00	Plant (effect)	Magical effects with this trait manipulate or conjure plants or plant matter in some way. Effects that manipulate plants have no effect in an area with no plants. This is different than the [plant](link_trait_1654) trait for creatures.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	15	929288431025525
-2985	2024-04-23 16:29:17.748629+00	Shoony	_no description was provided for this trait_	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	36	1556415777668125
 1654	2023-12-03 19:04:52.529598+00	Plant (creature)	Vegetable creatures have the plant trait. They are distinct from normal plants. This is different than the [plant](link_trait_2913) trait for magical effects.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": true, "archetype_trait": false, "versatile_heritage_trait": false}	7	7958301339495760
 2925	2024-04-20 05:05:14.654556+00	Good	Good effects often manipulate energy from good-aligned Outer Planes and are antithetical to evil divine servants or divine servants of evil deities. A creature with this trait is good in alignment.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	11	2261644018571895
 2927	2024-04-20 05:15:23.237061+00	Cursebound		\N	14	1033588315898472
@@ -3884,7 +3882,9 @@ COPY public.trait (id, created_at, name, description, meta_data, content_source_
 2981	2024-04-23 16:15:07.461506+00	Automaton	Automatons are living [constructs](link_trait_2410) sustained by a magical core.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	17	3899677367220597
 2983	2024-04-23 16:24:36.380217+00	Kashrishi	A stout ancestry bearing distinctive crystal horns and inherent psychic abilities.	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	24	783831177824782
 1649	2023-12-03 19:04:18.654599+00	Jousting d6		{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	1	6845430256847878
+2985	2024-04-23 16:29:17.748629+00	Shoony	_no description was provided for this trait_	{"important": false, "class_trait": false, "unselectable": false, "ancestry_trait": false, "creature_trait": false, "archetype_trait": false, "versatile_heritage_trait": false}	36	1556415777668125
 2857	2024-04-19 04:12:51.547616+00	Tattoo		\N	1	7476180707906056
+2996	2024-04-24 16:35:30.575976+00	Assassin Archetype	This indicates content from the assassin archetype.	{"archetype_trait": true}	14	2462363033295433
 3033	2024-04-25 22:25:51.246615+00	Fleshwarp		\N	18	452894531743692
 3040	2024-04-25 22:26:53.808135+00	Suli		\N	18	7446330566768691
 3041	2024-04-25 22:27:11.880531+00	Oread		\N	18	2965996892478778
@@ -8305,14 +8305,14 @@ COPY public.versatile_heritage (id, created_at, name, rarity, description, trait
 -- Name: ability_block_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.ability_block_id_seq', 24374, true);
+SELECT pg_catalog.setval('public.ability_block_id_seq', 24384, true);
 
 
 --
 -- Name: ancestry_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.ancestry_id_seq', 22, true);
+SELECT pg_catalog.setval('public.ancestry_id_seq', 27, true);
 
 
 --
@@ -8326,7 +8326,7 @@ SELECT pg_catalog.setval('public.archetype_id_seq', 50, true);
 -- Name: background_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.background_id_seq', 872, true);
+SELECT pg_catalog.setval('public.background_id_seq', 874, true);
 
 
 --
@@ -8347,14 +8347,14 @@ SELECT pg_catalog.setval('public.character_id_seq', 1, false);
 -- Name: class_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.class_id_seq', 54, true);
+SELECT pg_catalog.setval('public.class_id_seq', 57, true);
 
 
 --
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 92, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 95, true);
 
 
 --
@@ -8389,7 +8389,7 @@ SELECT pg_catalog.setval('public.item_id_seq', 13106, true);
 -- Name: language_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.language_id_seq', 330, true);
+SELECT pg_catalog.setval('public.language_id_seq', 358, true);
 
 
 --
@@ -8410,7 +8410,7 @@ SELECT pg_catalog.setval('public.spell_id_seq', 5690, true);
 -- Name: trait_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.trait_id_seq', 3056, true);
+SELECT pg_catalog.setval('public.trait_id_seq', 3065, true);
 
 
 --
