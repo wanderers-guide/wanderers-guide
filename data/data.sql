@@ -9700,7 +9700,7 @@ SELECT pg_catalog.setval('public.class_id_seq', 80, true);
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 148, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 149, true);
 
 
 --
