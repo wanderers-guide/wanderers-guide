@@ -13515,7 +13515,7 @@ SELECT pg_catalog.setval('public.character_id_seq', 1, false);
 -- Name: class_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.class_id_seq', 102, true);
+SELECT pg_catalog.setval('public.class_id_seq', 103, true);
 
 
 --
@@ -13578,7 +13578,7 @@ SELECT pg_catalog.setval('public.spell_id_seq', 6279, true);
 -- Name: trait_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.trait_id_seq', 3549, true);
+SELECT pg_catalog.setval('public.trait_id_seq', 3550, true);
 
 
 --
