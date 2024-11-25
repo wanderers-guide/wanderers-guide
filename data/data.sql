@@ -19368,7 +19368,7 @@ SELECT pg_catalog.setval('public.encounter_id_seq', 1, false);
 -- Name: item_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.item_id_seq', 16958, true);
+SELECT pg_catalog.setval('public.item_id_seq', 16959, true);
 
 
 --
