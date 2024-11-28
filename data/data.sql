@@ -19292,7 +19292,7 @@ COPY public.versatile_heritage (id, created_at, name, rarity, description, trait
 -- Name: ability_block_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.ability_block_id_seq', 38905, true);
+SELECT pg_catalog.setval('public.ability_block_id_seq', 38906, true);
 
 
 --
@@ -19341,7 +19341,7 @@ SELECT pg_catalog.setval('public.class_id_seq', 151, true);
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 420, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 421, true);
 
 
 --
