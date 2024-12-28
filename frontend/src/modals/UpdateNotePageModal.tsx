@@ -51,7 +51,6 @@ export default function UpdateNotePageModal({
         <SelectIconModalContents
           color={color}
           onSelect={(option) => {
-            console.log(option);
             setIcon(option);
           }}
           onClose={() => setOpenedModal(false)}
