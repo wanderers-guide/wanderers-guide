@@ -12806,7 +12806,7 @@ COPY public.creature (id, created_at, name, level, rarity, size, traits, meta_da
 -- Data for Name: encounter; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.encounter (id, created_at, name, user_id, campaign_id, combatants, meta_data) FROM stdin;
+COPY public.encounter (id, created_at, name, user_id, campaign_id, combatants, meta_data, color, icon) FROM stdin;
 \.
 
 
@@ -20395,7 +20395,7 @@ SELECT pg_catalog.setval('public.class_id_seq', 172, true);
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 448, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 449, true);
 
 
 --
