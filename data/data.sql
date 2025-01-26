@@ -21589,7 +21589,7 @@ SELECT pg_catalog.setval('public.item_id_seq', 17380, true);
 -- Name: language_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.language_id_seq', 750, true);
+SELECT pg_catalog.setval('public.language_id_seq', 760, true);
 
 
 --
