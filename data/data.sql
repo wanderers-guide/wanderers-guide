@@ -22637,7 +22637,7 @@ SELECT pg_catalog.setval('public.content_update_id_seq', 1, false);
 -- Name: creature_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.creature_id_seq', 12237, true);
+SELECT pg_catalog.setval('public.creature_id_seq', 12238, true);
 
 
 --
@@ -22658,7 +22658,7 @@ SELECT pg_catalog.setval('public.item_id_seq', 18226, true);
 -- Name: language_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.language_id_seq', 895, true);
+SELECT pg_catalog.setval('public.language_id_seq', 896, true);
 
 
 --
