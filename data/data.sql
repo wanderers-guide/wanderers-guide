@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict YyoJLgG2yoErpw1F7rQzIKKfyQqMkwxImDh0LVnExPCLuTWgxVtjiXrsMlBkT5Q
+\restrict EXTOvXgD4DSDxW3ACETb75f4comzREbIBdCnf5QBps9fE8L6IAoutDN3GaMzxKV
 
 -- Dumped from database version 15.14 (Debian 15.14-1.pgdg13+1)
 -- Dumped by pg_dump version 16.10 (Ubuntu 16.10-1.pgdg24.04+1)
@@ -24555,7 +24555,7 @@ SELECT pg_catalog.setval('public.class_id_seq', 252, true);
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 640, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 641, true);
 
 
 --
@@ -24590,7 +24590,7 @@ SELECT pg_catalog.setval('public.item_id_seq', 19028, true);
 -- Name: language_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.language_id_seq', 924, true);
+SELECT pg_catalog.setval('public.language_id_seq', 935, true);
 
 
 --
@@ -24625,5 +24625,5 @@ SELECT pg_catalog.setval('public.versatile_heritage_id_seq', 71, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YyoJLgG2yoErpw1F7rQzIKKfyQqMkwxImDh0LVnExPCLuTWgxVtjiXrsMlBkT5Q
+\unrestrict EXTOvXgD4DSDxW3ACETb75f4comzREbIBdCnf5QBps9fE8L6IAoutDN3GaMzxKV
 
