@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict crf9O3oShGCLhKgIKfcRH3BKham66hh16beRnwe2bkYNWZNkVVpmOsonXUDKtwA
+\restrict VK1OgrEnIvXMsdk69qjIOKbyGbRUuM4nyKwlFIOa2bR5hT3OaXqARa1l4WTyk6L
 
 -- Dumped from database version 15.14 (Debian 15.14-1.pgdg13+1)
 -- Dumped by pg_dump version 16.10 (Ubuntu 16.10-1.pgdg24.04+1)
@@ -24680,7 +24680,7 @@ COPY public.versatile_heritage (id, created_at, name, rarity, description, trait
 -- Name: ability_block_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.ability_block_id_seq', 47187, true);
+SELECT pg_catalog.setval('public.ability_block_id_seq', 47193, true);
 
 
 --
@@ -24799,5 +24799,5 @@ SELECT pg_catalog.setval('public.versatile_heritage_id_seq', 71, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict crf9O3oShGCLhKgIKfcRH3BKham66hh16beRnwe2bkYNWZNkVVpmOsonXUDKtwA
+\unrestrict VK1OgrEnIvXMsdk69qjIOKbyGbRUuM4nyKwlFIOa2bR5hT3OaXqARa1l4WTyk6L
 
