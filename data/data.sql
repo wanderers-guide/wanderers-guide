@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict CLPiByssclhacbiUtUZdz694HTZyf19YeeWnnL4QxaGyQE2JobCH0A2ETpGLyBs
+\restrict NmBr8waUTmWHI9MBSYTMpNej0953eJK5aGle33B7Sr5AvX14HiP5QU7uAHLMGWb
 
 -- Dumped from database version 15.14 (Debian 15.14-1.pgdg13+1)
 -- Dumped by pg_dump version 16.10 (Ubuntu 16.10-1.pgdg24.04+1)
@@ -24833,7 +24833,7 @@ SELECT pg_catalog.setval('public.encounter_id_seq', 1, false);
 -- Name: item_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.item_id_seq', 19410, true);
+SELECT pg_catalog.setval('public.item_id_seq', 19411, true);
 
 
 --
@@ -24875,5 +24875,5 @@ SELECT pg_catalog.setval('public.versatile_heritage_id_seq', 79, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict CLPiByssclhacbiUtUZdz694HTZyf19YeeWnnL4QxaGyQE2JobCH0A2ETpGLyBs
+\unrestrict NmBr8waUTmWHI9MBSYTMpNej0953eJK5aGle33B7Sr5AvX14HiP5QU7uAHLMGWb
 
