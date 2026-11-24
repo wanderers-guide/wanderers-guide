@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 8swbnhpvz6QuCgl9C0OSkSlOL2eCyMRb2Bymaz3BCKh2DWAmqnX1RIcssUmaeoP
+\restrict 3swkTt9jX5dLoOZ2CIlJpGVSBFRG9X2ryZkULBuueAzDYG6zOX1PqgS0NPLmDvB
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -3081,5 +3081,5 @@ GRANT ALL ON SEQUENCE public.versatile_heritage_id_seq TO service_role;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 8swbnhpvz6QuCgl9C0OSkSlOL2eCyMRb2Bymaz3BCKh2DWAmqnX1RIcssUmaeoP
+\unrestrict 3swkTt9jX5dLoOZ2CIlJpGVSBFRG9X2ryZkULBuueAzDYG6zOX1PqgS0NPLmDvB
 
