@@ -178,6 +178,17 @@ export const PathbuilderSpellEntrySchema = z
   .passthrough();
 export type PathbuilderSpellEntry = z.infer<typeof PathbuilderSpellEntrySchema>;
 
+export const PathbuilderPetDataSchema = z
+  .object({
+    characterLevel: z.number().nullish(),
+    petType: z.number().nullish(),
+    petName: z.string().nullish(),
+    nickname: z.string().nullish(),
+    hashMapSelectedFamiliarAbilities: z.record(z.string(), z.string()).nullish(),
+  })
+  .passthrough();
+export type PathbuilderPetData = z.infer<typeof PathbuilderPetDataSchema>;
+
 /**
  * Raw editor state. Only the fields the importer reads are declared. Everything
  * else survives through passthrough so the persisted snapshot stays lossless.
@@ -223,6 +234,7 @@ export const PathbuilderCharacterDataSchema = z
 
     hashMapPlayerSpells: z.record(z.string(), PathbuilderSpellEntrySchema).nullish(),
     spentSpellPoints: z.number().nullish(),
+    hashMapPetData: z.record(z.string(), PathbuilderPetDataSchema).nullish(),
 
     hashMapActiveCustomBuffs: z.record(z.string(), z.number()).nullish(),
 

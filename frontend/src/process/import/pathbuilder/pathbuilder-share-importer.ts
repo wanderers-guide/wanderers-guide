@@ -28,7 +28,7 @@
  */
 
 import { createPathbuilderContentSource, upsertItem, upsertSpell } from '@content/content-creation';
-import { defineDefaultSources, fetchContent, fetchContentPackage, fetchContentSources } from '@content/content-store';
+import { defineDefaultSources, fetchContent, fetchContentPackage, fetchContentSources, fetchCreatureByName } from '@content/content-store';
 import { toMarkdown } from '@content/content-utils';
 import { findFirstSelection, findMatchingOption } from '@import/ftc/import-from-ftc';
 import { getBestArmor, isItemEquippable, isItemImplantable, isItemInvestable } from '@items/inv-utils';
@@ -37,7 +37,7 @@ import { hideNotification, showNotification } from '@mantine/notifications';
 import { ObjectWithUUID } from '@operations/operation-utils';
 import { executeOperations } from '@operations/operations.main';
 import { makeRequest } from '@requests/request-manager';
-import { Character, InventoryItem, Item, ItemMetaCategorySchema, ItemMetaGroupSchema, OperationCharacterResultPackage, Spell, Trait } from '@schemas/content';
+import { Character, Creature, InventoryItem, Item, ItemMetaCategorySchema, ItemMetaGroupSchema, OperationCharacterResultPackage, Spell, Trait } from '@schemas/content';
 import { Operation } from '@schemas/operations';
 import { getFinalAcValue, getFinalVariableValue } from '@variables/variable-helpers';
 import { getVariable } from '@variables/variable-manager';
@@ -59,6 +59,8 @@ import {
   getPathbuilderAncestryFeatSelectorIndex,
   inferPathbuilderAncestryFeatLevel,
   inferPathbuilderOperationLevel,
+  isSkillSelection,
+  PATHBUILDER_SKILL_NAMES,
 } from './pathbuilder-selection-routing';
 
 export type PathbuilderImportOptions = {
@@ -970,25 +972,6 @@ const PATHBUILDER_EFFECT_VARIABLES: Record<number, string> = {
   8: 'SPELL_ATTACK',
 };
 
-const PATHBUILDER_SKILL_NAMES = new Set([
-  'ACROBATICS',
-  'ARCANA',
-  'ATHLETICS',
-  'CRAFTING',
-  'DECEPTION',
-  'DIPLOMACY',
-  'INTIMIDATION',
-  'MEDICINE',
-  'NATURE',
-  'OCCULTISM',
-  'PERFORMANCE',
-  'RELIGION',
-  'SOCIETY',
-  'STEALTH',
-  'SURVIVAL',
-  'THIEVERY',
-]);
-
 function pathbuilderProficiencyVariable(name: string): string | undefined {
   const normalized = labelToVariable(name);
   if (PATHBUILDER_SKILL_NAMES.has(normalized)) return `SKILL_${normalized}`;
@@ -1214,6 +1197,70 @@ function mapDamageType(value: string | null | undefined): string | undefined {
 
 // ─── character construction ───────────────────────────────────────────────────
 
+/** Build a levelled companion snapshot from Pathbuilder's familiar data. */
+async function buildPathbuilderCompanions(
+  resolved: ResolvedBuild,
+  content: Awaited<ReturnType<typeof fetchContentPackage>>
+): Promise<Creature[]> {
+  const companions = resolved.companions ?? [];
+  if (companions.length === 0) return [];
+
+  const template = await fetchCreatureByName('Generic Familiar');
+  if (!template) {
+    throw new Error('Pathbuilder 1:1 familiar mapping failed: WG has no "Generic Familiar" creature');
+  }
+
+  return companions.map((companion) => {
+    const creature = cloneDeep(template);
+    creature.name = companion.name;
+    creature.level = companion.level;
+    creature.experience = 0;
+    creature.hp_current = Math.max(1, 5 * companion.level);
+    creature.operations = (creature.operations ?? []).filter(
+      (operation) => !(operation.type === 'select' && operation.data?.title === 'Select an Ability')
+    );
+
+    const missingAbilities: string[] = [];
+    for (const abilityName of companion.abilities) {
+      const ability = content.abilityBlocks.find((block) => block.name === abilityName && block.type === 'feat');
+      if (!ability) {
+        missingAbilities.push(abilityName);
+        continue;
+      }
+      creature.operations.push({
+        id: crypto.randomUUID(),
+        type: 'giveAbilityBlock',
+        data: { type: 'feat', abilityBlockId: ability.id },
+      });
+    }
+
+    const abilitySummary = companion.abilities.length
+      ? `**Pathbuilder familiar abilities:** ${companion.abilities.join(', ')}`
+      : '';
+    const missingSummary = missingAbilities.length
+      ? `**Pathbuilder abilities without a WG match (kept as text):** ${missingAbilities.join(', ')}`
+      : '';
+    creature.details = {
+      ...creature.details,
+      description: [creature.details.description, abilitySummary, missingSummary].filter(Boolean).join('\n\n'),
+    };
+    creature.meta_data = {
+      ...(creature.meta_data ?? {}),
+      pathbuilder: {
+        uniqueIdentifier: companion.rawId,
+        type: 1,
+        raw: {
+          petType: 1,
+          petName: 'Familiar',
+          nickname: companion.name,
+          abilities: companion.abilities,
+        },
+      },
+    };
+    return creature;
+  });
+}
+
 /**
  * Build the WG Character from the resolved payload.
  *
@@ -1422,17 +1469,38 @@ export async function buildCharacter(
     const found = findPathbuilderMatch('spell', spell.name, content.spells, (s) => s.name);
     const resolvedSpell = found ?? fallbackSpellsByName.get(labelToVariable(spell.name));
     if (resolvedSpell) {
+      const source = pathbuilderSpellSource(spell, resolved.identity.className);
+      const rank = Math.max(spell.heighten, resolvedSpell.rank ?? 0);
       character.spells.list.push({
         spell_id: resolvedSpell.id,
-        rank: Math.max(spell.heighten, resolvedSpell.rank ?? 0),
-        source: spell.source ? labelToVariable(spell.source) : '',
+        rank,
+        source,
       });
+      // A normal Pathbuilder casting key is `<source>&<rank>&<slot>`.
+      // Restore those prepared slots so the sheet displays the imported spells
+      // instead of leaving every prepared rank empty.
+      const prepared = /^.+?&(\d+)&\d+$/.exec(spell.rawKey);
+      const bonus = /^.+?Bonus(\d+)$/i.exec(spell.rawKey);
+      const classKey = resolved.identity.className ? labelToVariable(resolved.identity.className) : '';
+      const slotRank = prepared ? Number(prepared[1]) : bonus ? Number(bonus[1]) : undefined;
+      if (slotRank !== undefined && classKey && source === classKey) {
+        character.spells.slots.push({
+          rank: slotRank,
+          source,
+          spell_id: resolvedSpell.id,
+          exhausted: false,
+        });
+      }
     } else {
       warnings.push(`spell: could not resolve "${spell.name}" and it was not added to the character`);
     }
   }
 
   character.details!.conditions = [];
+
+  character.companions = {
+    list: await buildPathbuilderCompanions(resolved, content),
+  };
 
   if (derived) {
     await validatePathbuilderDerived(character, content, derived, resolved, warnings);
@@ -1949,21 +2017,6 @@ function isAttributeSelection(options: ObjectWithUUID[]): boolean {
   });
 }
 
-function isSkillSelection(
-  options: ObjectWithUUID[],
-  selection?: { title?: string; description?: string }
-): boolean {
-  const selectionText = [selection?.title, selection?.description].filter(Boolean).join(' ');
-  if (/\bskill\b.*\b(?:train|increase|select)|\b(?:train|increase|select).*\bskill\b/i.test(selectionText)) {
-    return true;
-  }
-  if (options.length === 0) return false;
-  return options.every((option) => {
-    const label = option.name ?? option.title;
-    return typeof label === 'string' && PATHBUILDER_SKILL_NAMES.has(labelToVariable(label));
-  });
-}
-
 function isLanguageSelection(selection: { title?: string; description?: string } | undefined): boolean {
   return /\blanguage\b/i.test([selection?.title, selection?.description].filter(Boolean).join(' '));
 }
@@ -2123,7 +2176,7 @@ function getFeatSelectionsForOperation(
   }
   if (normalizedTitle.includes('skill')) {
     return atLevel
-      .filter((feat) => /^skill feat/i.test(feat.slot))
+      .filter((feat) => /^skill feat/i.test(feat.slot) || /\bskill feat$/i.test(feat.slot))
       .map((feat) => ({ name: feat.name, level }));
   }
   if (normalizedTitle.includes('general')) {
@@ -2396,6 +2449,51 @@ function getManualSelectionOptions(
   });
 }
 
+/**
+ * Collect every selector option set visible in one operation result package.
+ *
+ * Skill grants often expose several selectors that accept the same skills, but
+ * only one of them can accept a narrow choice such as Rogue Dedication's
+ * Stealth/Thievery branch. Counting compatibility lets the importer assign a
+ * broad skill to the broad selector and leave the narrow skill for the narrow one.
+ */
+function collectSelectionOptionSets(resultPackage: OperationCharacterResultPackage): ObjectWithUUID[][] {
+  const out: ObjectWithUUID[][] = [];
+
+  const visit = (entries: unknown): void => {
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue;
+      const result = entry as {
+        selection?: { options?: ObjectWithUUID[] };
+        result?: { results?: unknown[] };
+      };
+      if (Array.isArray(result.selection?.options)) out.push(result.selection.options);
+      if (Array.isArray(result.result?.results)) visit(result.result.results);
+    }
+  };
+
+  for (const category of Object.values(resultPackage)) {
+    if (!Array.isArray(category)) continue;
+    for (const entry of category) {
+      if (!entry || typeof entry !== 'object') continue;
+      const sourced = entry as { baseResults?: unknown[] };
+      if (Array.isArray(sourced.baseResults)) visit(sourced.baseResults);
+      else visit([entry]);
+    }
+  }
+  return out;
+}
+
+/** Normalize Pathbuilder's spell-key prefix onto the class casting source when possible. */
+function pathbuilderSpellSource(spell: { rawKey: string; source?: string }, className?: string): string {
+  const prefix = (spell.source ?? spell.rawKey.split('&')[0] ?? '').trim();
+  const prefixKey = labelToVariable(prefix);
+  const classKey = className ? labelToVariable(className) : '';
+  if (classKey && prefixKey.startsWith(classKey)) return classKey;
+  return prefixKey;
+}
+
 /** Feed the operation builder every choice the payload records, level by level. */
 async function resolveSelections(
   character: Character,
@@ -2435,7 +2533,7 @@ async function resolveSelections(
   // first resolution of the semantic selector as new progress.
   const resolvedSelectionKeys = new Set<string>();
   const abilityBoostCursors = new Map<string, number>();
-  const skillCursors = new Map<number, number>();
+  const skillConsumed = new Map<string, number>();
   let classAttributeSelectionIndex = 0;
   const featCursors = new Map<string, number>();
   const freeArchetypeBranchUuids = new Set<string>();
@@ -2553,13 +2651,31 @@ async function resolveSelections(
           }
         }
       } else if (skillSelection) {
-        const cursor = skillCursors.get(selectionLevel) ?? 0;
         const candidates = [
           ...resolved.trainedSkills.map(({ skill, level }) => ({ name: skill, level })),
           ...resolved.skillIncreases.map((increase) => ({ name: increase.skill, level: increase.level })),
         ].filter((selection) => selection.level === selectionLevel);
-        const candidate = candidates[cursor];
-        requestedSelections = candidate ? [candidate] : [];
+        const optionSets = collectSelectionOptionSets(results);
+        const compatibilityCount = (name: string): number =>
+          optionSets.filter((set) =>
+            set.some((option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(name))
+          ).length;
+        const available = candidates.filter((candidate) => {
+          const key = `${selectionLevel}:${labelToVariable(candidate.name)}`;
+          const used = skillConsumed.get(key) ?? 0;
+          const total = candidates.filter((other) => labelToVariable(other.name) === labelToVariable(candidate.name)).length;
+          if (used >= total) return false;
+          return options.some(
+            (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+          );
+        });
+        // Narrow selectors must claim their restricted skills before broad selectors
+        // consume them. The broad selector has more compatible option sets, so sort
+        // the fewest-compatible skills first.
+        available.sort(
+          (left, right) => compatibilityCount(left.name) - compatibilityCount(right.name)
+        );
+        requestedSelections = available[0] ? [available[0]] : [];
       } else if (languageSelection) {
         requestedSelections = resolved.languages.map((name) => ({ name, level: selectionLevel }));
       } else if (/\bfeat\b/i.test(current.selection?.selection?.title ?? '')) {
@@ -2766,9 +2882,9 @@ async function resolveSelections(
             abilityBoostCursors.set(cursorKey, (abilityBoostCursors.get(cursorKey) ?? 0) + 1);
           }
         }
-        if (!selectionKeyWasResolved && skillSelection) {
-          const cursor = skillCursors.get(selectionLevel) ?? 0;
-          skillCursors.set(selectionLevel, cursor + 1);
+        if (!selectionKeyWasResolved && skillSelection && requestedSelections.length === 1) {
+          const key = `${selectionLevel}:${labelToVariable(requestedSelections[0].name)}`;
+          skillConsumed.set(key, (skillConsumed.get(key) ?? 0) + 1);
         }
         if (!selectionKeyWasResolved && /\bfeat\b/i.test(current.selection?.selection?.title ?? '')) {
           const key = current.path;
@@ -2777,6 +2893,11 @@ async function resolveSelections(
       }
       checked.add(current.path);
       if (!selectionKeyWasResolved) resolvedAny = true;
+      // A skill choice can change a conditional selector in the same operation
+      // snapshot (for example Rogue Dedication's Stealth/Thievery branch). Re-run
+      // the engine before resolving another selector so the stale branch is not
+      // mistaken for an independent choice.
+      if (skillSelection) break;
       // A versatile heritage block is not in the engine's filtered option list (its
       // trait is granted on selection), so sibling ancestry feat lists in this
       // snapshot were built without that trait. Rerun before resolving them.

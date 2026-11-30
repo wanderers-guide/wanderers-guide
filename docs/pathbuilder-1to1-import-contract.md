@@ -41,6 +41,10 @@ Some Pathbuilder mechanics only exist in share editor state or under names that 
 - **Versatile heritages:** these are not part of the engine's ancestry-filtered heritage list, so the importer synthesizes the `versatile-heritage.heritage_id` block and reruns the engine before resolving the sibling ancestry feats that depend on the granted trait.
 - **Selector wording aliases:** recorded prompts are matched to WG selector titles where only the wording differs (for example Pathbuilder "Select Thesis" and WG "Select a Thesis Topic").
 - **Custom effect spell grants:** `effectType 10` carries the granted spell name in `proficiencyName`. It becomes a `giveSpell` operation when the spell resolves in WG content and the focus trait identifies a focus spell; an unresolvable grant remains a blocking unresolved-mechanics warning.
+- **Nested feat slots:** Pathbuilder keys such as `Rogue Dedication Skill Feat` carry no level. The importer inherits the level from the parent feat (`Free Archetype 4`), then resolves the nested choice at that level instead of dropping it.
+- **Conditional skill branches:** Rogue Dedication offers a broad skill choice before a conditional Stealth/Thievery branch. Skill candidates are assigned by option compatibility, so the broad selector takes the unrestricted skill and the conditional selector can still claim its restricted skill.
+- **Familiars:** `hashMapPetData` entries with `petType: 1` become WG companions based on the Generic Familiar creature. The Pathbuilder nickname, level, selected familiar abilities, and original pet identifier are preserved in provenance.
+- **Prepared spell slots:** Without `json.php`, Pathbuilder keys still encode `<source>&<rank>&<slot>` and class bonus spells as `<source>Bonus<rank>`. The importer restores those prepared slots and normalizes source prefixes such as `WizarduserBonus` back to the class casting source. This keeps imported prepared spells visible on the sheet rather than only in the known-spell list.
 
 ## Non-goals
 
