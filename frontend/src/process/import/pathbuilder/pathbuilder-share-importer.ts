@@ -2415,7 +2415,7 @@ async function resolveSelections(
     ...resolved.skillIncreases.map((increase) => ({ name: increase.skill, level: increase.level })),
     // Class/background/ancestry operations often ask for additional trained skills at level 1.
     // The share payload records these independently from hashMapSkillIncreases.
-    ...resolved.trainedSkills.map((skill) => ({ name: skill, level: 1 })),
+    ...resolved.trainedSkills.map(({ skill, level }) => ({ name: skill, level })),
     ...resolved.specialSelections.map((special) => {
       const parsedSlot = parseFeatSlotKey(special.slot);
       return {
@@ -2555,7 +2555,7 @@ async function resolveSelections(
       } else if (skillSelection) {
         const cursor = skillCursors.get(selectionLevel) ?? 0;
         const candidates = [
-          ...resolved.trainedSkills.map((skill) => ({ name: skill, level: 1 })),
+          ...resolved.trainedSkills.map(({ skill, level }) => ({ name: skill, level })),
           ...resolved.skillIncreases.map((increase) => ({ name: increase.skill, level: increase.level })),
         ].filter((selection) => selection.level === selectionLevel);
         const candidate = candidates[cursor];

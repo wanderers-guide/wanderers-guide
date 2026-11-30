@@ -74,6 +74,11 @@ export type ResolvedSkillIncrease = {
   skill: string;
 };
 
+export type ResolvedTrainedSkill = {
+  level: number;
+  skill: string;
+};
+
 export type ResolvedContainer = {
   id: string;
   name: string;
@@ -86,7 +91,7 @@ export type ResolvedSpell = {
   spellListIndex?: number;
   heighten: number;
   rawKey: string;
-  /** WG casting source id/name when json.php exposes the spellcasting entry. */
+  /** WG casting source id/name, from json.php or the raw Pathbuilder key. */
   source?: string;
   tradition?: string;
 };
@@ -127,7 +132,7 @@ export type ResolvedBuild = {
   };
   abilityBoosts: ResolvedAbilityBoost[];
   skillIncreases: ResolvedSkillIncrease[];
-  trainedSkills: string[];
+  trainedSkills: ResolvedTrainedSkill[];
   feats: ResolvedFeatSelection[];
   specialSelections: ResolvedSpecialSelection[];
   weapons: ResolvedWeapon[];
