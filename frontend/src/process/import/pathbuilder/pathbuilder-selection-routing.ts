@@ -16,6 +16,53 @@ export type PathbuilderSelectionChoice = {
   level: number;
 };
 
+/** Skill variables WG can offer in a skill-training or skill-increase selector. */
+export const PATHBUILDER_SKILL_NAMES = new Set([
+  'ACROBATICS',
+  'ARCANA',
+  'ATHLETICS',
+  'CRAFTING',
+  'DECEPTION',
+  'DIPLOMACY',
+  'INTIMIDATION',
+  'MEDICINE',
+  'NATURE',
+  'OCCULTISM',
+  'PERFORMANCE',
+  'RELIGION',
+  'SOCIETY',
+  'STEALTH',
+  'SURVIVAL',
+  'THIEVERY',
+]);
+
+/** Distinguish skill-training selectors from skill-feat and other pickers. */
+export function isSkillSelection(
+  options: ReadonlyArray<{ name?: string; title?: string; [key: string]: unknown }>,
+  selection?: { title?: string; description?: string }
+): boolean {
+  const selectionText = [selection?.title, selection?.description].filter(Boolean).join(' ');
+  // A skill *feat* picker is a feat selector, not a skill-training selector.
+  if (/\bskill\s+feat\b/i.test(selectionText)) return false;
+  if (/\bskill\b.*\b(?:train|increase|select)|\b(?:train|increase|select).*\bskill\b/i.test(selectionText)) {
+    return true;
+  }
+  if (options.length === 0) return false;
+  return options.every((option) => {
+    const label = option.name ?? option.title;
+    const normalized =
+      typeof label === 'string'
+        ? label
+            .trim()
+            .toUpperCase()
+            .replace(/-/g, '_')
+            .replace(/[^a-zA-Z_\s]/g, '')
+            .replace(/\s+/g, '_')
+        : '';
+    return PATHBUILDER_SKILL_NAMES.has(normalized);
+  });
+}
+
 const ANCESTRY_FEAT_SELECTOR_PREFIX = '9f26290c-a2db-4c45-9b34-5053e60c106d-';
 // These generated selectors end in an index, not a character level.
 const INDEXED_SELECTOR_PREFIXES = [

@@ -19,6 +19,7 @@ export type {
   PathbuilderCustomFile,
   PathbuilderCustomFileEntry,
   PathbuilderEquipmentEntry,
+  PathbuilderPetData,
   PathbuilderPlayerWeapon,
   PathbuilderShareBuild,
   PathbuilderShareResponse,
@@ -79,6 +80,14 @@ export type ResolvedTrainedSkill = {
   skill: string;
 };
 
+export type ResolvedCompanion = {
+  rawId: string;
+  kind: 'familiar';
+  name: string;
+  level: number;
+  abilities: string[];
+};
+
 export type ResolvedContainer = {
   id: string;
   name: string;
@@ -104,7 +113,7 @@ export type ResolvedCustomBuff = {
 };
 
 export type UnresolvedRef = {
-  kind: 'weapon' | 'armor' | 'shield' | 'equipment' | 'buff' | 'spell-source' | 'variant' | 'container';
+  kind: 'weapon' | 'armor' | 'shield' | 'equipment' | 'buff' | 'spell-source' | 'variant' | 'container' | 'companion';
   ref: string;
   reason: string;
 };
@@ -133,6 +142,7 @@ export type ResolvedBuild = {
   abilityBoosts: ResolvedAbilityBoost[];
   skillIncreases: ResolvedSkillIncrease[];
   trainedSkills: ResolvedTrainedSkill[];
+  companions: ResolvedCompanion[];
   feats: ResolvedFeatSelection[];
   specialSelections: ResolvedSpecialSelection[];
   weapons: ResolvedWeapon[];

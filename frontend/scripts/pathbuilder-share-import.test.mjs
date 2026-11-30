@@ -13,6 +13,8 @@ import {
   parsePathbuilderAbility,
   pathbuilderAbilityLabel,
   resolveBuild,
+  resolveFeats,
+  resolveCompanions,
   resolveSpells,
   resolveTrainedSkills,
   stripCategoryPrefix,
@@ -20,6 +22,7 @@ import {
 import { PATHBUILDER_DERIVED_ENDPOINT, extractBuildId, fetchPathbuilderDerived, fetchPathbuilderShare } from '../src/process/import/pathbuilder/fetch-pathbuilder-share.ts';
 import {
   findFreeArchetypeBranch,
+  isSkillSelection,
   getAbilityBoostOriginForPath,
   inferPathbuilderAncestryFeatLevel,
   inferPathbuilderOperationLevel,
@@ -426,6 +429,7 @@ test('all Pathbuilder trained-only choice pools keep their own levels', () => {
       standardSelection: ['Diplomacy'],
       standardSelection2: ['Nature'],
       'Skill Feat 4': ['Medicine'],
+      'Free Archetype 41': ['Diplomacy'],
       'Ancestral Paragon FeatGeneral Feat 7a': ['Occultism'],
       standardSelection1: ['Diplomacy'],
     }),
@@ -434,9 +438,44 @@ test('all Pathbuilder trained-only choice pools keep their own levels', () => {
       { level: 1, skill: 'Diplomacy' },
       { level: 2, skill: 'Nature' },
       { level: 4, skill: 'Medicine' },
+      { level: 4, skill: 'Diplomacy' },
       { level: 7, skill: 'Occultism' },
     ]
   );
+});
+
+test('trained skills above the current character level are not applied', () => {
+  assert.deepEqual(
+    resolveTrainedSkills(
+      undefined,
+      {
+        sourceIntelligenceBoost7: ['Occultism'],
+        sourceIntelligenceBoost17: ['Medicine'],
+        'Free Archetype 102': ['Stealth'],
+      },
+      7
+    ),
+    [{ level: 7, skill: 'Occultism' }]
+  );
+});
+
+test('a skill feat picker is not treated as a skill training selector', () => {
+  assert.equal(isSkillSelection([], { title: 'Select a Skill Feat' }), false);
+  assert.equal(
+    isSkillSelection([{ _select_uuid: 'SKILL_ARCANA', name: 'Arcana', variable: 'SKILL_ARCANA' }], {
+      title: 'Select a Skill',
+    }),
+    true
+  );
+});
+
+test('nested feat choices inherit their parent feat level', () => {
+  const feats = resolveFeats({
+    'Free Archetype 4': 'ARCHETYPE_Rogue Dedication',
+    'Rogue Dedication Skill Feat': 'GENERAL_Magical Shorthand',
+  });
+  const nested = feats.find((feat) => feat.name === 'Magical Shorthand');
+  assert.equal(nested?.level, 4);
 });
 
 test('spells retain their casting source when json.php is unavailable', () => {
@@ -464,6 +503,48 @@ test('spells retain their casting source when json.php is unavailable', () => {
       },
     ]
   );
+});
+
+
+test('a familiar is preserved at the character level without dropping selected abilities', () => {
+  const unresolved = [];
+  assert.deepEqual(
+    resolveCompanions(
+      {
+        'pet-id': {
+          petType: 1,
+          petName: 'Familiar',
+          nickname: 'Katsune',
+          characterLevel: 7,
+          hashMapSelectedFamiliarAbilities: {
+            'Core Ability 1': 'Scent',
+            'Core Ability 2': 'Recall Familiar',
+            'Arcane Thesis 1': 'Touch Telepathy',
+            'Arcane Thesis 2': 'Independent',
+          },
+        },
+      },
+      7,
+      unresolved
+    ),
+    [
+      {
+        rawId: 'pet-id',
+        kind: 'familiar',
+        name: 'Katsune',
+        level: 7,
+        abilities: ['Scent', 'Recall Familiar', 'Touch Telepathy', 'Independent'],
+      },
+    ]
+  );
+  assert.equal(unresolved.length, 0);
+});
+
+test('unsupported Pathbuilder pets are unresolved, not silently dropped', () => {
+  const unresolved = [];
+  assert.deepEqual(resolveCompanions({ pet: { petType: 2, petName: 'Animal Companion' } }, 7, unresolved), []);
+  assert.equal(unresolved.length, 1);
+  assert.equal(unresolved[0].kind, 'companion');
 });
 
 

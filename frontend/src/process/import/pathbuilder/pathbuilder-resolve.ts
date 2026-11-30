@@ -22,11 +22,13 @@ import type {
   PathbuilderCustomFileEntry,
   PathbuilderEquipmentEntry,
   PathbuilderPlayerWeapon,
+  PathbuilderPetData,
   PathbuilderShareBuild,
   ResolvedAbilityBoost,
   ResolvedBuild,
   ResolvedContainer,
   ResolvedCustomBuff,
+  ResolvedCompanion,
   ResolvedFeatSelection,
   ResolvedItemRef,
   ResolvedSkillIncrease,
@@ -391,17 +393,28 @@ export function resolveSkillIncreases(increases: Record<string, string[]> | unde
  */
 export function resolveTrainedSkills(
   classSkill: string | null | undefined,
-  choices: Record<string, string[]> | null | undefined
+  choices: Record<string, string[]> | null | undefined,
+  characterLevel = 20
 ): ResolvedTrainedSkill[] {
   const out: ResolvedTrainedSkill[] = [];
-  if (classSkill?.trim()) out.push({ level: 1, skill: classSkill.trim() });
+  if (characterLevel >= 1 && classSkill?.trim()) out.push({ level: 1, skill: classSkill.trim() });
 
   for (const [key, skills] of Object.entries(choices ?? {})) {
     if (!Array.isArray(skills)) continue;
     const standard = /^standardSelection(\d+)?$/.exec(key.trim());
-    const featLevel = /(\d+)[a-z]?$/i.exec(key.trim());
-    const level = standard ? (standard[1] ? Number(standard[1]) : 1) : (featLevel ? Number(featLevel[1]) : 1);
-    if (!Number.isInteger(level) || level < 1 || level > 20) continue;
+    const trailingDigits = /(\d+)[a-z]?$/i.exec(key.trim());
+    let level = 1;
+    if (standard) {
+      level = standard[1] ? Number(standard[1]) : 1;
+    } else if (trailingDigits) {
+      const digits = trailingDigits[1];
+      const direct = Number(digits);
+      // Some keys append a selector index to the level ("Free Archetype 41"
+      // means level 4, selector 1). Prefer a valid direct level; otherwise
+      // peel off that final index.
+      level = direct >= 1 && direct <= 20 ? direct : Number(digits.slice(0, -1));
+    }
+    if (!Number.isInteger(level) || level < 1 || level > characterLevel) continue;
     for (const skill of skills) {
       const name = skill.trim();
       if (name) out.push({ level, skill: name });
@@ -419,12 +432,63 @@ export function resolveTrainedSkills(
     });
 }
 
+/** Preserve Pathbuilder's familiar snapshot without pretending to support other pet types. */
+export function resolveCompanions(
+  pets: Record<string, PathbuilderPetData> | null | undefined,
+  characterLevel: number,
+  unresolved: UnresolvedRef[]
+): ResolvedCompanion[] {
+  const out: ResolvedCompanion[] = [];
+  for (const [id, pet] of Object.entries(pets ?? {})) {
+    if (pet.petType !== 1) {
+      unresolved.push({
+        kind: 'companion',
+        ref: id,
+        reason: `unsupported Pathbuilder pet type ${String(pet.petType)}`,
+      });
+      continue;
+    }
+    out.push({
+      rawId: id,
+      kind: 'familiar',
+      name: pet.nickname?.trim() || pet.petName?.trim() || 'Familiar',
+      level: pet.characterLevel ?? characterLevel,
+      abilities: [
+        ...new Set(
+          Object.values(pet.hashMapSelectedFamiliarAbilities ?? {})
+            .map((ability) => ability.trim())
+            .filter(Boolean)
+        ),
+      ],
+    });
+  }
+  return out;
+}
+
 export function resolveFeats(selections: Record<string, string> | undefined): ResolvedFeatSelection[] {
-  return Object.entries(selections ?? {}).map(([key, raw]) => {
+  const entries = Object.entries(selections ?? {}).map(([key, raw]) => {
     const { slot, level } = parseFeatSlotKey(key);
     const { category, qualifier, name } = parseFeatValue(raw);
     return { slot, level, category, qualifier, name, raw } satisfies ResolvedFeatSelection;
   });
+
+  // Pathbuilder records choices inside a feat under nested slots such as
+  // "Rogue Dedication Skill Feat", with no level. Inherit the parent feat's
+  // level so the nested selector can be resolved with the rest of that level.
+  const parentLevels = new Map<string, number>();
+  for (const feat of entries) {
+    if (feat.level === undefined) continue;
+    const name = feat.name.trim().toLowerCase();
+    if (name) parentLevels.set(name, feat.level);
+  }
+  const parents = [...parentLevels.keys()].sort((a, b) => b.length - a.length);
+  for (const feat of entries) {
+    if (feat.level !== undefined) continue;
+    const slot = feat.slot.trim().toLowerCase();
+    const parent = parents.find((name) => slot.startsWith(name) && slot !== name);
+    if (parent) feat.level = parentLevels.get(parent);
+  }
+  return entries;
 }
 
 export function resolveSpecialSelections(selections: Record<string, Record<string, string>> | undefined): ResolvedSpecialSelection[] {
@@ -511,6 +575,7 @@ export function resolveBuild(
   options: { buildId?: string; formatVersion?: string; derived?: PathbuilderDerivedBuild | null } = {}
 ): ResolvedBuild {
   const cd: PathbuilderCharacterData = build?.characterData ?? {};
+  const characterLevel = cd.characterLevel ?? options.derived?.level ?? 1;
   const unresolved: UnresolvedRef[] = [];
   const hints: string[] = [];
   const customFiles = buildCustomFileIndex(build?.listCustomFiles);
@@ -703,7 +768,6 @@ export function resolveBuild(
   // synthetic chassis even if json.php marks several rows worn or omits that row.
   const isUnarmoredReference =
     armor?.kind === 'standard' && normalizePathbuilderToken(armor.name) === 'UNARMORED';
-  const characterLevel = cd.characterLevel ?? options.derived?.level ?? 1;
   const chassisTier = characterLevel >= 10 ? '10th' : characterLevel >= 5 ? '5th' : '1st';
   const inferredChassisName = `Automaton Chassi (${chassisTier} level)`;
   const shouldInferChassis =
@@ -797,8 +861,10 @@ export function resolveBuild(
     skillIncreases: resolveSkillIncreases(cd.hashMapSkillIncreases ?? undefined),
     trainedSkills: resolveTrainedSkills(
       cd.classOptionalTrainedSkill,
-      cd.hashMapTrainedOnlySkillChoices ?? undefined
+      cd.hashMapTrainedOnlySkillChoices ?? undefined,
+      characterLevel
     ),
+    companions: resolveCompanions(cd.hashMapPetData, characterLevel, unresolved),
     feats,
     specialSelections: resolveSpecialSelections(cd.hashMapSpecialSelections ?? undefined),
     weapons,
