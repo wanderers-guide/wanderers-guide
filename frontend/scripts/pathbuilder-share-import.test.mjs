@@ -13,6 +13,8 @@ import {
   parsePathbuilderAbility,
   pathbuilderAbilityLabel,
   resolveBuild,
+  resolveSpells,
+  resolveTrainedSkills,
   stripCategoryPrefix,
 } from '../src/process/import/pathbuilder/pathbuilder-resolve.ts';
 import { PATHBUILDER_DERIVED_ENDPOINT, extractBuildId, fetchPathbuilderDerived, fetchPathbuilderShare } from '../src/process/import/pathbuilder/fetch-pathbuilder-share.ts';
@@ -410,7 +412,58 @@ test('level-1 ancestry/background boosts and trained-only skills are preserved',
       .map((boost) => boost.ability),
     ['con', 'str', 'dex', 'cha', 'con', 'str', 'wis']
   );
-  assert.deepEqual(resolved.trainedSkills, ['Athletics', 'Acrobatics', 'Stealth']);
+  assert.deepEqual(resolved.trainedSkills, [
+    { level: 1, skill: 'Athletics' },
+    { level: 1, skill: 'Acrobatics' },
+    { level: 1, skill: 'Stealth' },
+  ]);
+});
+
+
+test('all Pathbuilder trained-only choice pools keep their own levels', () => {
+  assert.deepEqual(
+    resolveTrainedSkills('Arcana', {
+      standardSelection: ['Diplomacy'],
+      standardSelection2: ['Nature'],
+      'Skill Feat 4': ['Medicine'],
+      'Ancestral Paragon FeatGeneral Feat 7a': ['Occultism'],
+      standardSelection1: ['Diplomacy'],
+    }),
+    [
+      { level: 1, skill: 'Arcana' },
+      { level: 1, skill: 'Diplomacy' },
+      { level: 2, skill: 'Nature' },
+      { level: 4, skill: 'Medicine' },
+      { level: 7, skill: 'Occultism' },
+    ]
+  );
+});
+
+test('spells retain their casting source when json.php is unavailable', () => {
+  assert.deepEqual(
+    resolveSpells({
+      'Wizard&0&1': { spellName: 'Magic Missile', spellList: 0, heighten: 0 },
+      'Wizard&0&0': { spellName: 'Prestidigitate', spellList: 0, heighten: 0 },
+    }),
+    [
+      {
+        name: 'Magic Missile',
+        spellListIndex: 0,
+        heighten: 0,
+        rawKey: 'Wizard&0&1',
+        source: 'Wizard',
+        tradition: undefined,
+      },
+      {
+        name: 'Prestidigitate',
+        spellListIndex: 0,
+        heighten: 0,
+        rawKey: 'Wizard&0&0',
+        source: 'Wizard',
+        tradition: undefined,
+      },
+    ]
+  );
 });
 
 

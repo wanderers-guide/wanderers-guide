@@ -32,6 +32,7 @@ import type {
   ResolvedSkillIncrease,
   ResolvedSpecialSelection,
   ResolvedSpell,
+  ResolvedTrainedSkill,
   ResolvedWeapon,
   UnresolvedRef,
 } from './types';
@@ -382,6 +383,42 @@ export function resolveSkillIncreases(increases: Record<string, string[]> | unde
   return out.sort((a, b) => a.level - b.level);
 }
 
+/**
+ * Pathbuilder stores level-1 trained skills under `standardSelection` and later
+ * feature-granted skills under `standardSelection<level>` or the owning feat
+ * slot. Reading only `standardSelection` silently dropped every higher-level
+ * skill training grant (and often the INT-granted extra skill with them).
+ */
+export function resolveTrainedSkills(
+  classSkill: string | null | undefined,
+  choices: Record<string, string[]> | null | undefined
+): ResolvedTrainedSkill[] {
+  const out: ResolvedTrainedSkill[] = [];
+  if (classSkill?.trim()) out.push({ level: 1, skill: classSkill.trim() });
+
+  for (const [key, skills] of Object.entries(choices ?? {})) {
+    if (!Array.isArray(skills)) continue;
+    const standard = /^standardSelection(\d+)?$/.exec(key.trim());
+    const featLevel = /(\d+)[a-z]?$/i.exec(key.trim());
+    const level = standard ? (standard[1] ? Number(standard[1]) : 1) : (featLevel ? Number(featLevel[1]) : 1);
+    if (!Number.isInteger(level) || level < 1 || level > 20) continue;
+    for (const skill of skills) {
+      const name = skill.trim();
+      if (name) out.push({ level, skill: name });
+    }
+  }
+
+  const seen = new Set<string>();
+  return out
+    .sort((a, b) => a.level - b.level)
+    .filter(({ level, skill }) => {
+      const key = `${level}:${skill}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 export function resolveFeats(selections: Record<string, string> | undefined): ResolvedFeatSelection[] {
   return Object.entries(selections ?? {}).map(([key, raw]) => {
     const { slot, level } = parseFeatSlotKey(key);
@@ -430,7 +467,10 @@ export function resolveSpells(
       spellListIndex: entry.spellList,
       heighten: entry.heighten ?? 0,
       rawKey,
-      source: caster?.name ?? undefined,
+      // json.php is unavailable for many shares. Pathbuilder's raw key starts
+      // with the casting-source name, so keep that fallback instead of leaving
+      // the spell with an empty source (which makes it invisible on the sheet).
+      source: caster?.name ?? rawKey.split('&')[0]?.trim() ?? undefined,
       tradition: caster?.magicTradition ?? undefined,
     });
   }
@@ -755,12 +795,10 @@ export function resolveBuild(
       ),
     ].sort((a, b) => a.level - b.level),
     skillIncreases: resolveSkillIncreases(cd.hashMapSkillIncreases ?? undefined),
-    trainedSkills: [
-      ...new Set([
-        ...(cd.classOptionalTrainedSkill ? [cd.classOptionalTrainedSkill] : []),
-        ...(cd.hashMapTrainedOnlySkillChoices?.standardSelection ?? []),
-      ]),
-    ],
+    trainedSkills: resolveTrainedSkills(
+      cd.classOptionalTrainedSkill,
+      cd.hashMapTrainedOnlySkillChoices ?? undefined
+    ),
     feats,
     specialSelections: resolveSpecialSelections(cd.hashMapSpecialSelections ?? undefined),
     weapons,
