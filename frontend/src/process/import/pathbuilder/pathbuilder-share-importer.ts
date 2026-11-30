@@ -2651,10 +2651,18 @@ async function resolveSelections(
           }
         }
       } else if (skillSelection) {
-        const candidates = [
-          ...resolved.trainedSkills.map(({ skill, level }) => ({ name: skill, level })),
-          ...resolved.skillIncreases.map((increase) => ({ name: increase.skill, level: increase.level })),
-        ].filter((selection) => selection.level === selectionLevel);
+        // Training and rank-increase selectors can share a level. Route by the
+        // selector's own proficiency adjustment so a level-7 increase cannot
+        // consume the level-7 INT-granted training choice (or vice versa).
+        const skillAdjustment = current.selection?.selection?.skillAdjustment;
+        const candidates = (skillAdjustment === 'T'
+          ? resolved.trainedSkills
+          : skillAdjustment !== undefined
+            ? resolved.skillIncreases
+            : [...resolved.trainedSkills, ...resolved.skillIncreases]
+        )
+          .map(({ skill, level }) => ({ name: skill, level }))
+          .filter((selection) => selection.level === selectionLevel);
         const optionSets = collectSelectionOptionSets(results);
         const compatibilityCount = (name: string): number =>
           optionSets.filter((set) =>
@@ -2893,11 +2901,6 @@ async function resolveSelections(
       }
       checked.add(current.path);
       if (!selectionKeyWasResolved) resolvedAny = true;
-      // A skill choice can change a conditional selector in the same operation
-      // snapshot (for example Rogue Dedication's Stealth/Thievery branch). Re-run
-      // the engine before resolving another selector so the stale branch is not
-      // mistaken for an independent choice.
-      if (skillSelection) break;
       // A versatile heritage block is not in the engine's filtered option list (its
       // trait is granted on selection), so sibling ancestry feat lists in this
       // snapshot were built without that trait. Rerun before resolving them.
