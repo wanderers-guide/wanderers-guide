@@ -13,6 +13,7 @@ import {
   parsePathbuilderAbility,
   pathbuilderAbilityLabel,
   resolveBuild,
+  resolveBackgroundBoosts,
   resolveFeats,
   resolveCompanions,
   resolveSpells,
@@ -444,7 +445,7 @@ test('all Pathbuilder trained-only choice pools keep their own levels', () => {
   );
 });
 
-test('trained skills above the current character level are not applied', () => {
+test('earned Int trainings map to class skill selectors; future ones are dropped', () => {
   assert.deepEqual(
     resolveTrainedSkills(
       undefined,
@@ -455,7 +456,7 @@ test('trained skills above the current character level are not applied', () => {
       },
       7
     ),
-    [{ level: 7, skill: 'Occultism' }]
+    [{ level: 1, skill: 'Occultism' }]
   );
 });
 
@@ -467,6 +468,25 @@ test('a skill feat picker is not treated as a skill training selector', () => {
     }),
     true
   );
+});
+
+test('a derived background boost fills a missing remastered background choice', () => {
+  assert.deepEqual(resolveBackgroundBoosts(1, undefined, [], ['dex', 'str']), [
+    { level: 1, ability: 'dex', origin: 'background' },
+    { level: 1, ability: 'str', origin: 'background' },
+  ]);
+});
+
+test('multi-underscore feat qualifiers keep the full feat name', () => {
+  assert.deepEqual(parseFeatValue('ARCHETYPE_VEIL_DANCER_Veil Dancer Dedication'), {
+    category: 'ARCHETYPE',
+    qualifier: 'VEIL_DANCER',
+    name: 'Veil Dancer Dedication',
+  });
+  assert.deepEqual(parseFeatValue('GENERAL_Assurance'), {
+    category: 'GENERAL',
+    name: 'Assurance',
+  });
 });
 
 test('nested feat choices inherit their parent feat level', () => {

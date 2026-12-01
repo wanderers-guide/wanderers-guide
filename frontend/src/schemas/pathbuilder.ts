@@ -324,6 +324,12 @@ export const PathbuilderDerivedBuildSchema = z
       int: z.number().optional(),
       wis: z.number().optional(),
       cha: z.number().optional(),
+      breakdown: z.object({
+        ancestryFree: z.array(z.string()).nullish(),
+        backgroundBoosts: z.array(z.string()).nullish(),
+        classBoosts: z.array(z.string()).nullish(),
+        mapLevelledBoosts: z.record(z.string(), z.array(z.string())).nullish(),
+      }).passthrough().nullish(),
     }).passthrough().nullish(),
     proficiencies: z.record(z.string(), z.number()).nullish(),
     lores: z.array(z.tuple([z.string(), z.number()])).nullish(),
