@@ -183,11 +183,11 @@ describe('Pathbuilder 1:1 import UI', () => {
         cy.get('.mantine-OptionsList-item').last().click();
         cy.contains('button', 'Confirm choice and continue').click();
         cy.contains('Import complete', { timeout: 180000 }).should('be.visible');
-        verifyKasaneCharacter();
+        verifyTestChampion();
         return;
       }
       if (outcome === 'complete') {
-        verifyKasaneCharacter();
+        verifyTestChampion();
         return;
       }
       cy.get('body')
@@ -201,7 +201,7 @@ describe('Pathbuilder 1:1 import UI', () => {
 });
 
 /** Post-import assertions against the characters list backed by the real DB. */
-function verifyKasaneCharacter(): void {
+function verifyTestChampion(): void {
   cy.reload();
-  cy.contains('Kasane', { timeout: 20000 }).should('be.visible');
+  cy.contains('Test Champion', { timeout: 20000 }).should('be.visible');
 }

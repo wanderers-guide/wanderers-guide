@@ -31,10 +31,10 @@ import {
 import { PathbuilderShareBuildSchema } from '../src/schemas/pathbuilder.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-kasane-1596127.json'), 'utf8'));
+const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-test-champion-1596127.json'), 'utf8'));
 
 /**
- * Build 1596127 ("Kasane") is the regression case for the whole importer: it is
+ * Build 1596127 ("Test Champion") is the regression case for the whole importer: it is
  * a level 20 Automaton Champion carrying two custom weapons, one active custom
  * buff, a container hierarchy, and an armor entry that cannot be resolved.
  * Everything below asserts against that captured payload.
@@ -84,7 +84,7 @@ test('the captured v121 share payload passes the wire schema and fetch parser', 
 
 test('official JSON export is fetched only by the separately supplied export ID', async () => {
   const calculated = {
-    name: 'Kasane',
+    name: 'Test Champion',
     class: 'Champion',
     level: 7,
     abilities: { str: 19 },
@@ -108,7 +108,7 @@ test('official JSON export is fetched only by the separately supplied export ID'
 test('share payload restores the selected heritage and devotion spell without manual choices', () => {
   // Pathbuilder v121 omits characterData.heritage in this captured share, but
   // records "Heritage Feat" and the Champion devotion-spell special selection.
-  assert.equal(resolved.identity.name, 'Kasane');
+  assert.equal(resolved.identity.name, 'Test Champion');
   assert.equal(resolved.identity.level, 20);
   assert.equal(resolved.identity.ancestry, 'Automaton');
   assert.equal(resolved.identity.heritage, 'Hunter Automaton');

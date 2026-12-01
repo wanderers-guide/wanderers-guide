@@ -7,12 +7,12 @@ import { createOperationEngine } from './operation-test-harness.mjs';
 import { createPathbuilderHarness } from './pathbuilder-harness.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-kasane-1597410.json'), 'utf8'));
+const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-test-champion-1597410.json'), 'utf8'));
 const capturedDerivedResponse = JSON.parse(
-  readFileSync(join(here, 'fixtures', 'pathbuilder-kasane-474853-derived.json'), 'utf8')
+  readFileSync(join(here, 'fixtures', 'pathbuilder-test-champion-474853-derived.json'), 'utf8')
 );
 assert.equal(capturedDerivedResponse.success, true);
-assert.equal(capturedDerivedResponse.build.name, 'Kasane');
+assert.equal(capturedDerivedResponse.build.name, 'Test Champion');
 assert.equal(capturedDerivedResponse.build.level, 7);
 assert.equal(capturedDerivedResponse.build.acTotal.acTotal, 27);
 const capturedDerivedBuild = capturedDerivedResponse.build;
@@ -84,7 +84,7 @@ try {
   // A source mismatch must never create a character with unverified mechanics.
   // This lets the test prove that source inconsistency blocks character creation.
   const staleDerivedFixture = {
-    name: 'Kasane',
+    name: 'Test Champion',
     class: 'Champion',
     level: 7,
     ancestry: 'Automaton',
@@ -217,7 +217,7 @@ try {
   // +1 potency rune raises the total item bonus to +5 (10 + proficiency 11 +
   // capped Dexterity 1 + item bonus 5 = AC 27). A generic reference item must
   // not erase the chassis's level-scaled armor bonus.
-  // Use the exact official JSON export captured for Kasane (export ID 474853).
+  // Use the exact official JSON export captured for Test Champion (export ID 474853).
   // It has the chassis as unarmored armor with Resilient 1 and Raiment, and it
   // preserves the source's contradictory second worn flag on the buckler.
   const chassisDerivedFixture = capturedDerivedBuild;
@@ -366,7 +366,7 @@ try {
     'without an available JSON AC target, no AC comparison should be invented'
   );
   assert.equal(outcome.character?.id, 9001);
-  assert.equal(outcome.character?.name, 'Kasane');
+  assert.equal(outcome.character?.name, 'Test Champion');
 
   const importedBackpack = outcome.character.inventory.items.find((entry) => entry.item.name === 'Backpack');
   assert.ok(importedBackpack, 'the Pathbuilder backpack must remain the parent of its contents');
@@ -570,7 +570,7 @@ try {
     }
 
     const chosenDomainName = certifiedBuild.characterData.hashMapSpecialSelections?.['Champion Feat 1']?.['Select Domain'];
-    assert.equal(chosenDomainName, 'Metal', 'the golden Kasane build must retain Pathbuilder\'s explicit Metal domain choice');
+    assert.equal(chosenDomainName, 'Metal', 'the golden Test Champion build must retain Pathbuilder\'s explicit Metal domain choice');
     // Resolve the domain descriptor through the exact Deity's Domain feature and
     // selector path recorded by the operation engine. A global name-only search can
     // select a different legacy/Remaster Domains record when both offer "Metal".
@@ -639,7 +639,7 @@ try {
     assert.equal(
       initialSpellReference[1].toLowerCase(),
       'serrate',
-      'Metal must grant Serrate for the captured Kasane build'
+      'Metal must grant Serrate for the captured Test Champion build'
     );
 
     // Pathbuilder records Metal, not a second spell choice. Confirm the operation
