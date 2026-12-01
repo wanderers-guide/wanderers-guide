@@ -355,6 +355,21 @@ try {
   assert.equal(blocked.ok, false, 'a mismatched json.php export must block the import');
   assert.match(blocked.error, /mismatch for name/i);
 
+  // A derived export that omits the AC block cannot be verified and must fail
+  // closed instead of silently accepting whatever the operation engine produced.
+  const missingAcOutcome = await importer.importFromPathbuilderShare('1597410', {
+    silent: true,
+    selectionOverrides,
+    fetchImpl: createFetch(certifiedBuild),
+    derivedOverride: { ...capturedDerivedBuild, acTotal: undefined },
+  });
+  assert.equal(missingAcOutcome.ok, false, 'a derived export without AC must be rejected');
+  assert.match(
+    missingAcOutcome.error,
+    /AC: Pathbuilder JSON did not include an AC total/i,
+    'the rejection must name the missing AC oracle'
+  );
+
   assert.equal(outcome.ok, true, outcome.ok ? '' : outcome.error);
   assert.ok(
     outcome.warnings.some((warning) => /reconstructed the automaton reinforced chassis/i.test(warning)),
