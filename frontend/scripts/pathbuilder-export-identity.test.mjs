@@ -6,7 +6,7 @@ import {
 } from '../src/process/import/pathbuilder/pathbuilder-export-identity.ts';
 
 const share = {
-  characterName: 'Kasane',
+  characterName: 'Test Champion',
   className: 'Champion',
   characterLevel: 7,
   ancestry: 'Automaton',
@@ -14,7 +14,7 @@ const share = {
 };
 
 const derived = {
-  name: 'Kasane',
+  name: 'Test Champion',
   class: 'Champion',
   level: 7,
   keyability: 'str',

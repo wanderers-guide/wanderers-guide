@@ -96,7 +96,7 @@ const traitsMap = new Map([['agile', 11], ['finesse', 12], ['magical', 13], ['no
 
 // ─── fixture input: the real Custom File from golden build 1597410 ────────────
 
-const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-kasane-1597410.json'), 'utf8'));
+const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'pathbuilder-test-champion-1597410.json'), 'utf8'));
 const build = fixture.build ?? fixture;
 const crimsonEntry = build.listCustomFiles.find((entry) => {
   const parsed = parseCustomFileJson(entry);
