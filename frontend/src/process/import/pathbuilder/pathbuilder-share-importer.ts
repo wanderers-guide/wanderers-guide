@@ -2576,6 +2576,29 @@ function findDomainSpellOption(
     }
   }
   if (legalSpellOptions.size === 1) return [...legalSpellOptions.values()][0];
+
+  // Newer content models each domain as its own feat with the initial spell in
+  // the description, and the shared "Select a Domain" operation filters those
+  // feats by the Domain trait instead of embedding CUSTOM option descriptions.
+  const domainFeat = content.abilityBlocks.find(
+    (block) =>
+      block.type === 'feat' &&
+      (block.traits ?? []).includes(2520) &&
+      labelToVariable(block.name) === labelToVariable(`${chosenDomainName} Domain`)
+  );
+  const domainSpellMatch = domainFeat?.description
+    ? /\*\*(?:Initial|Domain) Spell\*\*\s*\[([^\]]+)\]\(link_spell_\d+\)/i.exec(domainFeat.description)
+    : null;
+  if (domainSpellMatch) {
+    const matchedSpell = findPathbuilderMatch(
+      'spell',
+      domainSpellMatch[1],
+      options,
+      (option) => option.name ?? option.title
+    );
+    if (matchedSpell) return matchedSpell;
+  }
+
   // If multiple rule records resolve to different legal spells, fail closed:
   // preserve the prompt rather than guessing a spell from the wrong rules version.
   if (legalSpellOptions.size > 1 || linkedDomainBlocks.length > 0) return null;
