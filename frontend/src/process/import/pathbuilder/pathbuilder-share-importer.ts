@@ -76,6 +76,11 @@ export type PathbuilderImportOptions = {
   skipCustomContent?: boolean;
   /** Calculated JSON supplied by Pathbuilder's official browser export flow. */
   derivedOverride?: import('@schemas/pathbuilder').PathbuilderDerivedBuild | null;
+  /**
+   * Permit a caller-supplied partial derived override to omit the AC block.
+   * Production imports leave this off so an export without AC fails closed.
+   */
+  allowUnverifiedAc?: boolean;
   /** Explicit JSON export ID. Never default this to the share ID. */
   derivedBuildId?: string;
   /** User-confirmed operation selection UUIDs, keyed by the stable operation-result path. */
@@ -295,7 +300,10 @@ export async function importFromPathbuilderShare(
       customSourceId,
       warnings,
       derived,
-      { selectionOverrides: options.selectionOverrides }
+      {
+        selectionOverrides: options.selectionOverrides,
+        allowUnverifiedAc: options.allowUnverifiedAc,
+      }
     );
 
     if (importId !== null && character?.id) {
@@ -364,7 +372,10 @@ export async function importFromPathbuilderShare(
  */
 export async function preflightPathbuilderImport(
   input: string | number,
-  options: Pick<PathbuilderImportOptions, 'signal' | 'fetchImpl' | 'derivedBuildId' | 'derivedOverride' | 'selectionOverrides'> = {}
+  options: Pick<
+    PathbuilderImportOptions,
+    'signal' | 'fetchImpl' | 'derivedBuildId' | 'derivedOverride' | 'selectionOverrides' | 'allowUnverifiedAc'
+  > = {}
 ): Promise<PathbuilderSelectionPreflightOutcome> {
   const buildId = extractBuildId(input);
   if (!buildId) return { status: 'error', error: 'Enter a valid Pathbuilder share ID or link.' };
@@ -407,7 +418,11 @@ export async function preflightPathbuilderImport(
       null,
       [],
       derived,
-      { preflightOnly: true, selectionOverrides: options.selectionOverrides }
+      {
+        preflightOnly: true,
+        selectionOverrides: options.selectionOverrides,
+        allowUnverifiedAc: options.allowUnverifiedAc,
+      }
     );
 
     const snapshot: PathbuilderPreflightSnapshot = {
@@ -1347,7 +1362,11 @@ export function buildCharacter(
   customSourceId: number | null,
   warnings: string[],
   derived?: import('@schemas/pathbuilder').PathbuilderDerivedBuild | null,
-  buildOptions?: { preflightOnly?: false; selectionOverrides?: Record<string, string> }
+  buildOptions?: {
+    preflightOnly?: false;
+    selectionOverrides?: Record<string, string>;
+    allowUnverifiedAc?: boolean;
+  }
 ): Promise<Character | null>;
 export function buildCharacter(
   resolved: ResolvedBuild,
@@ -1357,7 +1376,11 @@ export function buildCharacter(
   customSourceId: number | null,
   warnings: string[],
   derived: import('@schemas/pathbuilder').PathbuilderDerivedBuild | null,
-  buildOptions: { preflightOnly: true; selectionOverrides?: Record<string, string> }
+  buildOptions: {
+    preflightOnly: true;
+    selectionOverrides?: Record<string, string>;
+    allowUnverifiedAc?: boolean;
+  }
 ): Promise<
   | { status: 'ready'; current: PathbuilderCurrentSummary }
   | { status: 'selection-required'; selection: PathbuilderSelectionPrompt; current: PathbuilderCurrentSummary }
@@ -1370,7 +1393,11 @@ export async function buildCharacter(
   customSourceId: number | null,
   warnings: string[],
   derived?: import('@schemas/pathbuilder').PathbuilderDerivedBuild | null,
-  buildOptions: { preflightOnly?: boolean; selectionOverrides?: Record<string, string> } = {}
+  buildOptions: {
+    preflightOnly?: boolean;
+    selectionOverrides?: Record<string, string>;
+    allowUnverifiedAc?: boolean;
+  } = {}
 ): Promise<
   | Character
   | null
@@ -1573,7 +1600,14 @@ export async function buildCharacter(
   };
 
   if (derived) {
-    await validatePathbuilderDerived(character, content, derived, resolved, warnings);
+    await validatePathbuilderDerived(
+      character,
+      content,
+      derived,
+      resolved,
+      warnings,
+      buildOptions.allowUnverifiedAc
+    );
   }
 
   const mechanicalWarnings = warnings.filter(
@@ -1780,7 +1814,8 @@ async function validatePathbuilderDerived(
   content: Awaited<ReturnType<typeof fetchContentPackage>>,
   derived: import('@schemas/pathbuilder').PathbuilderDerivedBuild,
   resolved: ResolvedBuild,
-  warnings: string[]
+  warnings: string[],
+  allowUnverifiedAc = false
 ): Promise<void> {
   await executeOperations<OperationCharacterResultPackage>({
     type: 'CHARACTER',
@@ -1989,7 +2024,16 @@ async function validatePathbuilderDerived(
   }
 
   const armor = getBestArmor('CHARACTER', character.inventory)?.item;
-  if (derived.acTotal?.acTotal !== undefined) {
+  if (!derived.acTotal || derived.acTotal.acTotal === undefined) {
+    // The AC block is the only oracle for armor, proficiency, and Dexterity.
+    // An export that omits it cannot be verified, so refuse it instead of
+    // silently accepting whatever the operation engine produced. Callers that
+    // deliberately supply a partial override can opt out for armor-identity
+    // tests, but production imports keep the fail-closed default.
+    if (!allowUnverifiedAc) {
+      fatalMismatches.push('AC: Pathbuilder JSON did not include an AC total');
+    }
+  } else {
     const acParts = getAcParts('CHARACTER', armor);
     // WG may represent an AC item bonus on the armor itself or as a separate
     // AC_BONUS effect. Compare the effective item category, not only the armor row.
