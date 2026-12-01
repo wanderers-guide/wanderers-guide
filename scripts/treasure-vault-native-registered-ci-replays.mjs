@@ -7,7 +7,7 @@ const migrationName=/^[0-9]{14}_[a-z0-9_]+\.sql$/;
 const releaseName=/^[a-z0-9-]+\.sql$/;
 const replayPrefixes=['20260927','20260928','20260929','20260930','20261001','20261002'];
 const compatibilityReplay='20261011000100_incarnate_release_compatibility.sql';
-const recoveryReplayPaths=['20261011000000_restore_heal_companion.sql',compatibilityReplay];
+const recoveryReplayPaths=['20261007000000_pathbuilder_import.sql','20261011000000_restore_heal_companion.sql',compatibilityReplay];
 const indexPaths=['supabase/release/war-of-immortals-index.sql','supabase/release/war-of-immortals-index-regression.sql'];
 const workflowPath='.github/workflows/e2e.yml';
 export const APPROVED_REGISTERED_CI_REPLAY_STEP_SHA256="3381426fb9ef676ac87f1651cc187c8b22a881ef25fb79ac05a242d2b350c35c";
@@ -32,7 +32,7 @@ export function assertRegisteredCiWorkflowRecipe(workflow) {
   assert.equal([...step.matchAll(/^          verify_registered$/gm)].length,1);
   assert.equal([...step.matchAll(/^            verify_registered$/gm)].length,1);
   const replayBlock='          for pass in 1 2; do\n'+
-    '            for migration in '+[...replayPrefixes.map(prefix=>'supabase/migrations/'+prefix+'*.sql'),'supabase/migrations/20261007000000_pathbuilder_import.sql',...recoveryReplayPaths.map(name=>'supabase/migrations/'+name)].join(' ')+'; do\n'+
+    '            for migration in '+[...replayPrefixes.map(prefix=>'supabase/migrations/'+prefix+'*.sql'),...recoveryReplayPaths.map(name=>'supabase/migrations/'+name)].join(' ')+'; do\n'+
     '              if [ "${migration##*/}" = \'20261011000100_incarnate_release_compatibility.sql\' ]; then\n'+
     "                { printf 'BEGIN READ ONLY;\\n'; cat supabase/release/tech-core-general-spells-citation-compatibility.sql; printf '\\nROLLBACK;\\n'; } \\\n"+
     '                  | docker compose exec -T db psql -X -U postgres -v ON_ERROR_STOP=1 -qAt -f - \\\n'+
@@ -96,13 +96,13 @@ export function createNativeRegisteredCiReplayControls({inputManifest,fixture,st
   const workflow=assertRegisteredCiWorkflowRecipe(read(workflowPath));
   const requirements=JSON.parse(read('supabase/release/requirements.json'));
   const chronology=inputManifest.migrations;
-  assert.equal(chronology.length,121);
-  assert.equal(chronology.at(-1).path,'20261029000000_overflowing_mode_count_compatibility.sql');
-  assert.equal(Object.keys(requirements).length,114,'Exact reviewed registered requirement inventory');
+  assert.equal(chronology.length,126);
+  assert.equal(chronology.at(-1).path,'20261118020000_champion_domain_casting_source.sql');
+  assert.equal(Object.keys(requirements).length,119,'Exact reviewed registered requirement inventory');
   assert.deepEqual(requirements['20261007000000_pathbuilder_import.sql'],{check:'pathbuilder-import.sql',order:'before-functions'});
   assert.deepEqual(requirements['20261008160000_tech_core_introductory_spells.sql'],{check:'tech-core-introductory-spells-citation-compatibility.sql',order:'before-functions'});
   assert.deepEqual(requirements['20261008190000_tech_core_general_spells.sql'],{check:'tech-core-general-spells-citation-compatibility.sql',order:'before-functions'});
-  assert.deepEqual(requirements[recoveryReplayPaths[0]],{check:'heal-companion-recovery.sql',order:'before-functions'});
+  assert.deepEqual(requirements['20261011000000_restore_heal_companion.sql'],{check:'heal-companion-recovery.sql',order:'before-functions'});
   assert.deepEqual(requirements['20261008105800_treasure_vault_terminal_catalog_compatibility.sql'],{check:'treasure-vault-terminal-catalog-compatibility.sql',order:'before-functions'});
   assert.deepEqual(requirements[compatibilityReplay],{check:'tech-core-general-spells-citation-compatibility.sql',order:'before-functions'});
   const names=chronology.map(row=>row.path);
@@ -113,13 +113,13 @@ export function createNativeRegisteredCiReplayControls({inputManifest,fixture,st
     assert.ok(requirement&&typeof requirement==='object');assert.match(requirement.check,releaseName);
   }
   const checkNames=[...new Set(Object.values(requirements).map(row=>row.check))].sort();
-  assert.equal(checkNames.length,72,'Exact reviewed distinct registered check inventory');
+  assert.equal(checkNames.length,76,'Exact reviewed distinct registered check inventory');
   const checks=checkNames.map(name=>({path:'supabase/release/'+name,sql:read('supabase/release/'+name)}));
   const replays=chronology.filter(row=>replayPrefixes.some(prefix=>row.path.startsWith(prefix))||recoveryReplayPaths.includes(row.path)).map(row=>{
     const sql=read('supabase/migrations/'+row.path);assert.equal(sha(sql),row.sha256);
     assert.equal(sql,row.sql);return{path:row.path,sql,sha256:row.sha256};
   });
-  assert.equal(replays.length,91);assert.deepEqual(replays.map(row=>row.path),replays.map(row=>row.path).sort());
+  assert.equal(replays.length,92);assert.deepEqual(replays.map(row=>row.path),replays.map(row=>row.path).sort());
   // In these disjoint date groups, lexical date-prefix expansion and a single
   // sorted chronology have the same order as the proposed Bash glob loop.
   const globOrder=[...replayPrefixes.flatMap(prefix=>replays.filter(row=>row.path.startsWith(prefix)).map(row=>row.path)),...recoveryReplayPaths];

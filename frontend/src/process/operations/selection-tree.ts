@@ -1,5 +1,10 @@
 import { cloneDeep } from 'lodash-es';
-import { OperationSelect, validateSelectionAliases } from '@schemas/operations';
+import { OperationSelect, validateSelectionAliases, validateSkillChoice } from '@schemas/operations';
+import {
+  isConvertedDomainSelection,
+  LEGACY_DOMAIN_SELECTOR_ID,
+  resolveDomainChoice,
+} from './domain-selection-compatibility';
 
 export interface SelectionTreeNode {
   value: string | null;
@@ -13,18 +18,38 @@ export interface SelectionTrack {
   choiceOwner?: string;
 }
 
-/** Resolve an explicitly authored sibling only within this selection's current owner path. */
+/** Read exact historical saves without treating arbitrary option strings as mapping keys. */
+function resolveSkillChoiceValue(choice: NonNullable<OperationSelect['data']['skillChoice']>, value: string): string {
+  const previous = choice.previousOptions;
+  return previous && Object.hasOwn(previous, value) ? previous[value] : value;
+}
+
+/** Resolve compatible saved choices only within this selection's current owner path. */
 export function resolveSelectionNode(
   parent: SelectionTreeNode | undefined,
   operation: OperationSelect
 ): { id: string; node: SelectionTreeNode | undefined; aliases?: string[] } {
   validateSelectionAliases(operation);
-  const peers: string[] | undefined = operation.data.selectionAliases;
-  if (!peers?.length) return { id: operation.id, node: parent?.children[operation.id] };
-  const aliases: string[] = [operation.id, ...peers];
-  // A present primary, even an empty clear marker, must not resurrect a stale peer.
-  const id: string = aliases.find((candidate) => parent && Object.hasOwn(parent.children, candidate)) ?? operation.id;
-  return { id, node: parent?.children[id], aliases };
+  validateSkillChoice(operation);
+  const skillChoice = operation.data.skillChoice;
+  const domainSelection: boolean = isConvertedDomainSelection(operation);
+  const primary = skillChoice?.id ?? operation.id;
+  const previousIds = skillChoice
+    ? skillChoice.previousIds
+    : domainSelection
+      ? [LEGACY_DOMAIN_SELECTOR_ID]
+      : operation.data.selectionAliases;
+  const aliases = [primary, ...(previousIds ?? [])];
+  // A present preferred key, even an empty clear marker, must not resurrect a stale peer.
+  const savedId = aliases.find((candidate) => parent && Object.hasOwn(parent.children, candidate));
+  let node = savedId === undefined ? undefined : parent?.children[savedId];
+  if (domainSelection && node) node = { ...node, value: resolveDomainChoice(node.value) };
+  if (skillChoice && node?.value) node = { ...node, value: resolveSkillChoiceValue(skillChoice, node.value) };
+  return {
+    id: skillChoice ? primary : (savedId ?? primary),
+    node,
+    ...(aliases.length > 1 ? { aliases } : {}),
+  };
 }
 
 /** Remove only exact saved choice keys in one immutable update, preserving unrelated owners and siblings. */
@@ -39,7 +64,7 @@ let selectionTree: SelectionTreeNode = { value: null, children: {} };
 /**
  *
  * @param key - Key, format: <primary source ID>_<UUID>_<UUID>_<UUID>...
- * @param value - UUID of the selected option
+ * @param value - Saved identity of the selected option
  *
  */
 export function setSelections(metadata: { key: string; value: string }[]) {

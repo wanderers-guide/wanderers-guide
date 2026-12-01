@@ -453,6 +453,26 @@
     "check": "treasure-vault-terminal-status.sql",
     "order": "before-functions"
   },
+  "20261117000000_patreon_creator_verification.sql": {
+    "check": "patreon-creator.sql",
+    "order": "before-functions"
+  },
+  "20261117010000_patreon_creator_scheduler.sql": {
+    "check": "patreon-scheduler.sql",
+    "order": "before-functions"
+  },
+  "20261118000000_shared_skill_choices.sql": {
+    "check": "shared-skill-choices.sql",
+    "order": "before-functions"
+  },
+  "20261118010000_treasure_vault_snapshot_counts.sql": {
+    "check": "treasure-vault-terminal-status.sql",
+    "order": "before-functions"
+  },
+  "20261118020000_champion_domain_casting_source.sql": {
+    "check": "champion-domain-casting-source.sql",
+    "order": "before-functions"
+  },
   "20261007000000_pathbuilder_import.sql": {
     "check": "pathbuilder-import.sql",
     "order": "before-functions"
