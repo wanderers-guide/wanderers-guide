@@ -552,20 +552,60 @@ test('a familiar is preserved at the character level without dropping selected a
         rawId: 'pet-id',
         kind: 'familiar',
         name: 'Katsune',
+        templateName: 'Generic Familiar',
         level: 7,
         abilities: ['Scent', 'Recall Familiar', 'Touch Telepathy', 'Independent'],
+        primaryAttribute: undefined,
       },
     ]
   );
   assert.equal(unresolved.length, 0);
 });
 
-test('unsupported Pathbuilder pets become non-blocking warnings, not silent drops', () => {
+test('eidolon pets resolve to the matching WG eidolon template', () => {
   const unresolved = [];
-  assert.deepEqual(resolveCompanions({ pet: { petType: 2, petName: 'Animal Companion' } }, 7, unresolved), []);
+  assert.deepEqual(
+    resolveCompanions({ pet: { petType: 2, petName: 'Anger Phantom Eidolon' } }, 7, unresolved),
+    [
+      {
+        rawId: 'pet',
+        kind: 'eidolon',
+        name: 'Anger Phantom Eidolon',
+        templateName: 'Anger Phantom Eidolon',
+        level: -100,
+        abilities: [],
+        primaryAttribute: 'Strength',
+      },
+    ]
+  );
+  assert.equal(unresolved.length, 0);
+});
+
+test('animal companion pets resolve to their WG template', () => {
+  const unresolved = [];
+  assert.deepEqual(
+    resolveCompanions({ pet: { petName: 'Badger', specificGainedLevel: 2 } }, 7, unresolved),
+    [
+      {
+        rawId: 'pet',
+        kind: 'animal-companion',
+        name: 'Badger',
+        templateName: 'Badger',
+        level: -100,
+        abilities: [],
+        primaryAttribute: undefined,
+      },
+    ]
+  );
+  assert.equal(unresolved.length, 0);
+});
+
+test('unknown Pathbuilder pet types stay non-blocking warnings', () => {
+  const unresolved = [];
+  assert.deepEqual(resolveCompanions({ pet: { petType: 9, petName: 'Mystery Pet' } }, 7, unresolved), []);
   assert.equal(unresolved.length, 1);
   assert.equal(unresolved[0].kind, 'companion-warning');
-  assert.match(unresolved[0].reason, /Animal Companion/);
+  assert.match(unresolved[0].reason, /Mystery Pet/);
 });
 
 test('planned companions above the current level are not imported yet', () => {
