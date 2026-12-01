@@ -184,6 +184,7 @@ export const PathbuilderPetDataSchema = z
     petType: z.number().nullish(),
     petName: z.string().nullish(),
     nickname: z.string().nullish(),
+    specificGainedLevel: z.number().nullish(),
     hashMapSelectedFamiliarAbilities: z.record(z.string(), z.string()).nullish(),
   })
   .passthrough();
@@ -326,6 +327,8 @@ export const PathbuilderDerivedBuildSchema = z
       cha: z.number().optional(),
       breakdown: z.object({
         ancestryFree: z.array(z.string()).nullish(),
+        ancestryBoosts: z.array(z.string()).nullish(),
+        ancestryFlaws: z.array(z.string()).nullish(),
         backgroundBoosts: z.array(z.string()).nullish(),
         classBoosts: z.array(z.string()).nullish(),
         mapLevelledBoosts: z.record(z.string(), z.array(z.string())).nullish(),

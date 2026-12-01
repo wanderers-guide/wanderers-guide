@@ -52,7 +52,12 @@ import {
 import { extractBuildId, fetchPathbuilderDerived, fetchPathbuilderShare, getPathbuilderDerivedFetchError } from './fetch-pathbuilder-share';
 import { assertPathbuilderDerivedMatchesShare } from './pathbuilder-export-identity';
 import { parseFeatSlotKey, pathbuilderAbilityLabel, resolveBuild } from './pathbuilder-resolve';
-import { PathbuilderCustomFile, ResolvedBuild, ResolvedItemRef } from './types';
+import {
+  PathbuilderCustomFile,
+  ResolvedAbilityBoost,
+  ResolvedBuild,
+  ResolvedItemRef,
+} from './types';
 import {
   findFreeArchetypeBranch,
   getAbilityBoostOriginForPath,
@@ -236,13 +241,18 @@ export async function importFromPathbuilderShare(
 
     const warnings = resolved.unresolved
       .filter((u) => u.kind !== 'spell-source')
-      .map((u) =>
-        u.kind === 'armor'
-          ? `armor warning: Pathbuilder armor reference "${u.ref}" could not be resolved (${u.reason}). The character will still be created, but armor effects and AC may differ.`
-          : `${u.kind}: ${u.ref} (${u.reason})`
-      );
+      .map((u) => {
+        if (u.kind === 'armor') {
+          return `armor warning: Pathbuilder armor reference "${u.ref}" could not be resolved (${u.reason}). The character will still be created, but armor effects and AC may differ.`;
+        }
+        if (u.kind === 'companion-warning') {
+          return `companion warning: ${u.reason}. The character will still be created; add the companion manually if needed.`;
+        }
+        return `${u.kind}: ${u.ref} (${u.reason})`;
+      });
     const blockingUnresolvedWarnings = warnings.filter(
-      (warning) => !warning.startsWith('armor warning:')
+      (warning) =>
+        !warning.startsWith('armor warning:') && !warning.startsWith('companion warning:')
     );
     if (blockingUnresolvedWarnings.length > 0) {
       throw new Error(
@@ -1509,7 +1519,9 @@ export async function buildCharacter(
   const mechanicalWarnings = warnings.filter(
     (warning) =>
       !warning.startsWith('provenance:') &&
-      !warning.startsWith('armor warning:')
+      !warning.startsWith('armor warning:') &&
+      !warning.startsWith('legacy warning:') &&
+      !warning.startsWith('companion warning:')
   );
   if (mechanicalWarnings.length > 0) {
     throw new Error(
@@ -1743,6 +1755,13 @@ async function validatePathbuilderDerived(
     6: 'M',
     8: 'L',
   };
+  const proficiencyOrder = ['U', 'T', 'E', 'M', 'L'];
+  const isOverTrained = (actual?: string, expected?: string) => {
+    if (!actual || !expected) return false;
+    const actualIndex = proficiencyOrder.indexOf(actual);
+    const expectedIndex = proficiencyOrder.indexOf(expected);
+    return actualIndex > expectedIndex;
+  };
   const proficiencyNames: Record<string, string> = {
     classDC: 'CLASS_DC',
     perception: 'PERCEPTION',
@@ -1816,9 +1835,18 @@ async function validatePathbuilderDerived(
 
     const actualType = compileProficiencyType(variable.value);
     if (actualType !== expectedType) {
-      fatalMismatches.push(
-        `proficiency ${sourceName}: Pathbuilder ${expectedType}, WG ${actualType} (${variableName})`
-      );
+      if (isOverTrained(actualType, expectedType)) {
+        // Legacy WG content can grant a training that the remastered source no
+        // longer has. It cannot be removed after the grant runs, so keep the
+        // higher rank and report it instead of blocking the whole import.
+        warnings.push(
+          `legacy warning: proficiency ${sourceName}: Pathbuilder ${expectedType}, WG ${actualType}; legacy content grants a higher rank and was preserved`
+        );
+      } else {
+        fatalMismatches.push(
+          `proficiency ${sourceName}: Pathbuilder ${expectedType}, WG ${actualType} (${variableName})`
+        );
+      }
     }
   }
 
@@ -1864,16 +1892,26 @@ async function validatePathbuilderDerived(
     classhp: 'MAX_HEALTH_CLASS_PER_LEVEL',
     bonushp: 'MAX_HEALTH_BONUS',
   };
+  const bonusHpPerLevel = derived.attributes?.bonushpPerLevel;
   for (const [sourceName, sourceValue] of Object.entries(derived.attributes ?? {})) {
     if (typeof sourceValue !== 'number') continue;
     const variableName = baseAttributeVariables[sourceName];
     if (variableName) {
+      // WG folds per-level bonus HP (e.g. Toughness) into the class HP variable,
+      // while Pathbuilder keeps it in bonushpPerLevel. Compare the totals.
+      const expected =
+        variableName === 'MAX_HEALTH_CLASS_PER_LEVEL' && typeof bonusHpPerLevel === 'number'
+          ? sourceValue + bonusHpPerLevel
+          : sourceValue;
       const actual = getFinalVariableValue('CHARACTER', variableName).total;
-      if (actual !== sourceValue) {
+      if (actual !== expected) {
         fatalMismatches.push(
-          `attribute ${sourceName}: Pathbuilder ${sourceValue}, WG ${actual} (${variableName})`
+          `attribute ${sourceName}: Pathbuilder ${expected}, WG ${actual} (${variableName})`
         );
       }
+    } else if (sourceName === 'bonushpPerLevel') {
+      // Already folded into the class HP comparison above.
+      continue;
     } else if (sourceName === 'speed') {
       const expected = sourceValue + (typeof derived.attributes?.speedBonus === 'number' ? derived.attributes.speedBonus : 0);
       const actual = getFinalVariableValue('CHARACTER', 'SPEED').total;
@@ -2265,6 +2303,21 @@ export function getSpecialSelectionsForOperation(
       // the selector "Select a Thesis Topic". The recorded value is already one of
       // the native options, so only the prompt wording needs to be bridged.
       const isThesisSelector = /\bthesis\b/i.test(title) && /\bthesis\b/i.test(special.prompt);
+      // The Summoner records the eidolon as "Select Eidolon Type" under the
+      // "Eidolon" slot, while WG titles the selector "Select an Eidolon".
+      const isEidolonTypeSelector =
+        labelToVariable(special.slot) === 'EIDOLON' &&
+        normalizedTitle === 'EIDOLON' &&
+        prompt.startsWith('EIDOLON_TYPE');
+
+      // Pathbuilder's "Custom Mixed Heritage" stores the second ancestry under
+      // the special prompt "Select Custom Mixed Heritage"; the WG heritage then
+      // asks "Select an Ancestry".
+      const isCustomMixedHeritageAncestry =
+        labelToVariable(special.slot) === 'CUSTOM_MIXED_HERITAGE' &&
+        normalizedTitle === 'ANCESTRY' &&
+        prompt === 'CUSTOM_MIXED_HERITAGE';
+
       // Feats such as Assurance or Canny Acumen expose generic child selectors
       // ("Select a Skill", "Select an Option"), while Pathbuilder records the
       // choice under a feat-qualified prompt ("Select Assurance Skill",
@@ -2282,6 +2335,8 @@ export function getSpecialSelectionsForOperation(
         isBlessingSelector ||
         isDevotionSpellSelector ||
         isThesisSelector ||
+        isEidolonTypeSelector ||
+        isCustomMixedHeritageAncestry ||
         isSelectedFeatPrompt
       );
     })
@@ -2581,6 +2636,132 @@ async function resolveSelections(
   // first resolution of the semantic selector as new progress.
   const resolvedSelectionKeys = new Set<string>();
   const abilityBoostCursors = new Map<string, number>();
+
+  /**
+   * Record a character-scoped ancestry/background boost delta without editing
+   * shared content. Used both for remastered extras and for legacy fixed boosts
+   * that the source no longer has.
+   */
+  const applyAttributeBoostDelta = (
+    ability: ResolvedAbilityBoost['ability'],
+    delta: 1 | -1,
+    source: string
+  ) => {
+    character.custom_operations = [
+      ...(character.custom_operations ?? []),
+      {
+        id: crypto.randomUUID(),
+        type: 'adjValue',
+        data: {
+          variable: `ATTRIBUTE_${ability.toUpperCase()}`,
+          value: { value: delta },
+        },
+      },
+    ];
+    character.options = { ...(character.options ?? {}), custom_operations: true };
+    resolved.hints.push(
+      `${source}: ${delta > 0 ? 'applied extra' : 'removed legacy'} Pathbuilder ancestry boost ${pathbuilderAbilityLabel(ability)} outside WG's ancestry selector`
+    );
+  };
+
+  const applyBoostOutsideSelector = (boost: ResolvedAbilityBoost, source: string) => {
+    applyAttributeBoostDelta(boost.ability, 1, source);
+  };
+
+  /**
+   * Nudge a skill's native proficiency without editing shared content. `T` raises
+   * the base to trained; `-1` records a proficiency decrease so a later legacy
+   * grant can be replaced (WG's `adjValue` otherwise only raises ranks).
+   */
+  const applySkillTrainingOverride = (skill: string, delta: 1 | -1, source: string) => {
+    character.custom_operations = [
+      ...(character.custom_operations ?? []),
+      {
+        id: crypto.randomUUID(),
+        type: 'adjValue',
+        data: {
+          variable: `SKILL_${labelToVariable(skill)}`,
+          value: { value: delta === 1 ? 'T' : '-1' },
+        },
+      },
+    ];
+    character.options = { ...(character.options ?? {}), custom_operations: true };
+    resolved.hints.push(
+      `${source}: ${delta === 1 ? 'trained' : 'removed legacy training in'} ${skill}`
+    );
+  };
+
+  // Legacy WG ancestries can carry fixed boosts that a remastered source expresses
+  // as free choices (or removed entirely). Pathbuilder's chosen ancestry boosts are
+  // authoritative: when WG's fixed boost is not among them, remove it with a
+  // character-scoped operation so final scores match.
+  const countAbilities = (abilities: readonly string[] | undefined) => {
+    const counts = new Map<string, number>();
+    for (const ability of abilities ?? []) {
+      counts.set(ability, (counts.get(ability) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const pathbuilderAncestryBoosts = countAbilities(
+    resolved.ancestryBoosts?.map((ability) => ability)
+  );
+  for (const boost of resolved.abilityBoosts) {
+    if (boost.origin !== 'ancestry') continue;
+    pathbuilderAncestryBoosts.set(
+      boost.ability,
+      (pathbuilderAncestryBoosts.get(boost.ability) ?? 0) + 1
+    );
+  }
+  const pathbuilderAncestryFlaws = countAbilities(
+    resolved.ancestryFlaws?.map((ability) => ability)
+  );
+  const ancestryContent = resolved.identity.ancestry
+    ? findPathbuilderMatch(
+        'ancestry',
+        resolved.identity.ancestry,
+        content.ancestries ?? [],
+        (entry) => entry.name
+      )
+    : undefined;
+  if (ancestryContent && resolved.ancestryBoosts !== undefined) {
+    const wgFixedBoosts = new Map<string, number>();
+    const wgFixedFlaws = new Map<string, number>();
+    for (const operation of ancestryContent.operations ?? []) {
+      if (operation.type !== 'adjValue') continue;
+      const data = operation.data as unknown as {
+        variable?: string;
+        value?: number | { value?: number };
+      };
+      const match = /^ATTRIBUTE_(STR|DEX|CON|INT|WIS|CHA)$/.exec(data.variable ?? '');
+      if (!match) continue;
+      const value = typeof data.value === 'number' ? data.value : data.value?.value;
+      if (value !== 1 && value !== -1) continue;
+      const ability = match[1].toLowerCase();
+      const bucket = value === 1 ? wgFixedBoosts : wgFixedFlaws;
+      bucket.set(ability, (bucket.get(ability) ?? 0) + 1);
+    }
+    // Remove or add only the difference between WG's fixed boosts/flaws and the
+    // source's ancestry choices. A fixed boost that the source kept is left alone.
+    for (const [ability, count] of wgFixedBoosts) {
+      const covered = pathbuilderAncestryBoosts.get(ability) ?? 0;
+      for (let index = covered; index < count; index++) {
+        applyAttributeBoostDelta(ability as ResolvedAbilityBoost['ability'], -1, 'Ancestry');
+      }
+    }
+    for (const [ability, count] of wgFixedFlaws) {
+      const covered = pathbuilderAncestryFlaws.get(ability) ?? 0;
+      for (let index = covered; index < count; index++) {
+        applyAttributeBoostDelta(ability as ResolvedAbilityBoost['ability'], 1, 'Ancestry');
+      }
+    }
+    for (const [ability, count] of pathbuilderAncestryFlaws) {
+      const appliedByWg = wgFixedFlaws.get(ability) ?? 0;
+      for (let index = appliedByWg; index < count; index++) {
+        applyAttributeBoostDelta(ability as ResolvedAbilityBoost['ability'], -1, 'Ancestry');
+      }
+    }
+  }
+
   const skillConsumed = new Map<string, number>();
   let classAttributeSelectionIndex = 0;
   const featCursors = new Map<string, number>();
@@ -2694,8 +2875,10 @@ async function resolveSelections(
               // WG printing exposes (for example PC2 Vishkanya versus the older
               // Impossible Lands record). Preserve the extra Pathbuilder boosts as
               // character-scoped operations so final ability scores still match.
+              // Extras that sort before the first selectable ability are handled
+              // here; extras after it are caught by the post-pass below.
               if (origin === 'ancestry') {
-                const extras: typeof candidates = [];
+                let extras = 0;
                 while (cursor < candidates.length) {
                   const candidate = candidates[cursor];
                   const legal = findPathbuilderOption(
@@ -2704,28 +2887,11 @@ async function resolveSelections(
                     selectionLevel
                   );
                   if (legal) break;
-                  extras.push(candidate);
+                  applyBoostOutsideSelector(candidate, 'Ancestry');
+                  extras++;
                   cursor++;
                 }
-                for (const extra of extras) {
-                  const label = pathbuilderAbilityLabel(extra.ability);
-                  character.custom_operations = [
-                    ...(character.custom_operations ?? []),
-                    {
-                      id: crypto.randomUUID(),
-                      type: 'adjValue',
-                      data: {
-                        variable: `ATTRIBUTE_${extra.ability.toUpperCase()}`,
-                        value: { value: 1 },
-                      },
-                    },
-                  ];
-                  character.options = { ...(character.options ?? {}), custom_operations: true };
-                  resolved.hints.push(
-                    `Ancestry: applied extra Pathbuilder free boost ${label} outside WG's ancestry selector`
-                  );
-                }
-                if (extras.length > 0) abilityBoostCursors.set(cursorKey, cursor);
+                if (extras > 0) abilityBoostCursors.set(cursorKey, cursor);
               }
               const candidate = candidates[cursor];
               requestedSelections = candidate
@@ -3038,6 +3204,57 @@ async function resolveSelections(
     hasSelections = false;
   }
 
+  // Pathbuilder's remastered ancestry feats can replace a legacy fixed skill
+  // training with a recorded choice (for example Goloma Lore's Stealth grant
+  // becoming Nature). Apply choices WG has no selector for, and lower fixed
+  // grants the source did not keep. This is scoped to multi-level training
+  // choices so level-1 class skill selectors keep their existing routing.
+  const remainingTrainedSkills = new Map(skillConsumed);
+  for (const trained of resolved.trainedSkills) {
+    if (trained.level <= 1) continue;
+    const key = `${trained.level}:${labelToVariable(trained.skill)}`;
+    const used = remainingTrainedSkills.get(key) ?? 0;
+    if (used > 0) {
+      remainingTrainedSkills.set(key, used - 1);
+      continue;
+    }
+    applySkillTrainingOverride(trained.skill, 1, 'Trained skill');
+  }
+
+  const featBlocks = content.abilityBlocks.filter((block) => block.type === 'feat');
+  for (const feat of resolved.feats) {
+    const featSlotKey = labelToVariable(feat.slot);
+    const childChoices = resolved.specialSelections.filter((special) => {
+      const slotKey = labelToVariable(special.slot);
+      if (slotKey === featSlotKey || !slotKey.startsWith(featSlotKey)) return false;
+      return !!special.value && !/^[0-9a-f]{8}-/i.test(special.value);
+    });
+    if (childChoices.length === 0) continue;
+    const block = findPathbuilderMatch('feat', feat.name, featBlocks, (entry) => entry.name);
+    if (!block) continue;
+    const chosenSkills = new Set(childChoices.map((special) => labelToVariable(special.value)));
+    const fixedSkills = new Set<string>();
+    for (const operation of block.operations ?? []) {
+      if (operation.type !== 'adjValue') continue;
+      const data = operation.data as unknown as {
+        variable?: string;
+        value?: string | { value?: string };
+      };
+      if (!data.variable?.startsWith('SKILL_') || data.variable.startsWith('SKILL_LORE_')) continue;
+      const value = typeof data.value === 'string' ? data.value : data.value?.value;
+      if (value !== 'T') continue;
+      fixedSkills.add(data.variable.slice('SKILL_'.length));
+    }
+    for (const fixed of fixedSkills) {
+      if (chosenSkills.has(fixed)) continue;
+      applySkillTrainingOverride(
+        fixed,
+        -1,
+        `${feat.name} (remastered skill replacement)`
+      );
+    }
+  }
+
   // A native operation tree can silently omit a boost selector even when all
   // selectors it does expose were resolved. Compare every source boost at or
   // below the character's current level with the number of distinct WG selectors
@@ -3048,6 +3265,26 @@ async function resolveSelections(
     const key = `${boost.origin}:${boost.level}`;
     expectedBoostCounts.set(key, (expectedBoostCounts.get(key) ?? 0) + 1);
   }
+
+  // A selector can legally consume the first source boost while WG exposes no
+  // further selector for a remastered extra (for example a Goloma with two free
+  // ancestry boosts against the legacy one-selector printing). Apply the
+  // remaining ancestry/background free boosts as character-scoped operations.
+  for (const [key, expected] of expectedBoostCounts) {
+    const [origin, levelText] = key.split(':');
+    if (origin !== 'ancestry' && origin !== 'background') continue;
+    const mapped = abilityBoostCursors.get(key) ?? 0;
+    if (mapped >= expected) continue;
+    const level = Number(levelText);
+    const candidates = resolved.abilityBoosts.filter(
+      (boost) => boost.origin === origin && boost.level === level
+    );
+    for (const boost of candidates.slice(mapped)) {
+      applyBoostOutsideSelector(boost, origin === 'ancestry' ? 'Ancestry' : 'Background');
+    }
+    abilityBoostCursors.set(key, expected);
+  }
+
   const boostKeys = new Set([...expectedBoostCounts.keys(), ...abilityBoostCursors.keys()]);
   const boostMappingErrors = [...boostKeys]
     .sort()

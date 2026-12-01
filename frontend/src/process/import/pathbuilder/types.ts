@@ -113,7 +113,17 @@ export type ResolvedCustomBuff = {
 };
 
 export type UnresolvedRef = {
-  kind: 'weapon' | 'armor' | 'shield' | 'equipment' | 'buff' | 'spell-source' | 'variant' | 'container' | 'companion';
+  kind:
+    | 'weapon'
+    | 'armor'
+    | 'shield'
+    | 'equipment'
+    | 'buff'
+    | 'spell-source'
+    | 'variant'
+    | 'container'
+    | 'companion'
+    | 'companion-warning';
   ref: string;
   reason: string;
 };
@@ -140,6 +150,9 @@ export type ResolvedBuild = {
     gradual_attribute_boosts: boolean;
   };
   abilityBoosts: ResolvedAbilityBoost[];
+  /** Fixed ancestry boosts/flaws from the derived export (undefined when unavailable). */
+  ancestryBoosts?: PathbuilderAbility[];
+  ancestryFlaws?: PathbuilderAbility[];
   skillIncreases: ResolvedSkillIncrease[];
   trainedSkills: ResolvedTrainedSkill[];
   companions: ResolvedCompanion[];

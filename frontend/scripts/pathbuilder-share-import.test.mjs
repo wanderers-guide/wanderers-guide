@@ -560,11 +560,25 @@ test('a familiar is preserved at the character level without dropping selected a
   assert.equal(unresolved.length, 0);
 });
 
-test('unsupported Pathbuilder pets are unresolved, not silently dropped', () => {
+test('unsupported Pathbuilder pets become non-blocking warnings, not silent drops', () => {
   const unresolved = [];
   assert.deepEqual(resolveCompanions({ pet: { petType: 2, petName: 'Animal Companion' } }, 7, unresolved), []);
   assert.equal(unresolved.length, 1);
-  assert.equal(unresolved[0].kind, 'companion');
+  assert.equal(unresolved[0].kind, 'companion-warning');
+  assert.match(unresolved[0].reason, /Animal Companion/);
+});
+
+test('planned companions above the current level are not imported yet', () => {
+  const unresolved = [];
+  assert.deepEqual(
+    resolveCompanions(
+      { pet: { petType: 1, petName: 'Familiar', specificGainedLevel: 12 } },
+      7,
+      unresolved
+    ),
+    []
+  );
+  assert.equal(unresolved.length, 0);
 });
 
 
