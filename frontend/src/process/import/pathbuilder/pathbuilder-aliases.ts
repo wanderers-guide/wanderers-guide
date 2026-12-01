@@ -261,6 +261,7 @@ const FEAT_ALIASES: Record<string, string[]> = {
   'Celestial Wings': ['Divine Wings'],
   'Celestial Word': ['Divine Declaration'],
   'Channeled Succor': ['Restorative Channel'],
+  'Cognitive Crossover': ['Kreighton\'s Cognitive Crossover'],
   'Combat Reflexes': ['Tactical Reflexes'],
   'Daemon Magic': ['Fiendish Magic'],
   'Deflect Arrow': ['Deflect Projectile'],
@@ -273,6 +274,7 @@ const FEAT_ALIASES: Record<string, string[]> = {
   'Dueling Parry (Swashbuckler)': ['Extravagant Parry'],
   'Dwarven Weapon Cunning': ['Dwarven Weapon Familiarity'],
   'Elastic Mutagen': ['Mutant Physique'],
+  'Eidolon\'s Opportunity': ['Eidolon\'s Retort'],
   'Eldritch Nails': ['Witch\'s Armaments'],
   'Elven Weapon Elegance': ['Elven Weapon Familiarity'],
   'Empty Body, Ki Form': ['Grandmaster Qi Spells'],
@@ -503,7 +505,14 @@ export function findPathbuilderMatch<T>(
     }
   }
   if (aliasMatches.length > 0) {
-    return aliasMatches.length === 1 ? aliasMatches[0] : undefined;
+    if (aliasMatches.length === 1) return aliasMatches[0];
+    // Reprints from different sources can share the exact current WG name. They
+    // are the same choice, not a class-qualified ambiguity; mirror the exact-match
+    // path above and take the first record.
+    const aliasNames = new Set(
+      aliasMatches.map((entry) => pathbuilderAliasKey(getName(entry) ?? ''))
+    );
+    return aliasNames.size === 1 ? aliasMatches[0] : undefined;
   }
 
   // Unique qualifier-insensitive fallback: "Name (Variant)" <-> "Name".

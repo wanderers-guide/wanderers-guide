@@ -468,11 +468,18 @@ export function resolveCompanions(
 ): ResolvedCompanion[] {
   const out: ResolvedCompanion[] = [];
   for (const [id, pet] of Object.entries(pets ?? {})) {
+    // Pathbuilder keeps planned companions in the same map. A companion whose
+    // gained level is above the current character level is not active yet.
+    const gainedAt = pet.specificGainedLevel ?? pet.characterLevel ?? characterLevel;
+    if (gainedAt > characterLevel) continue;
     if (pet.petType !== 1) {
+      // Only familiars have a native WG template. Animal companions and eidolons
+      // are separate actors; preserve them as a non-blocking warning rather than
+      // dropping them silently or refusing to create the character.
       unresolved.push({
-        kind: 'companion',
+        kind: 'companion-warning',
         ref: id,
-        reason: `unsupported Pathbuilder pet type ${String(pet.petType)}`,
+        reason: `unsupported Pathbuilder pet type ${String(pet.petType)} (${pet.nickname?.trim() || pet.petName?.trim() || 'unnamed companion'})`,
       });
       continue;
     }
@@ -657,9 +664,20 @@ export function resolveBuild(
   const rawIsUnarmoredPlaceholder =
     normalizePathbuilderToken(rawArmorName ?? '') === 'UNARMORED';
 
-  const derivedBackgroundBoosts = (options.derived?.abilities?.breakdown?.backgroundBoosts ?? [])
+  const derivedBreakdown = options.derived?.abilities?.breakdown;
+  const derivedBackgroundBoosts = (derivedBreakdown?.backgroundBoosts ?? [])
     .map((ability) => parsePathbuilderAbility(ability))
     .filter((ability): ability is PathbuilderAbility => ability !== undefined);
+  const derivedAncestryBoosts = derivedBreakdown
+    ? (derivedBreakdown.ancestryBoosts ?? [])
+        .map((ability) => parsePathbuilderAbility(ability))
+        .filter((ability): ability is PathbuilderAbility => ability !== undefined)
+    : undefined;
+  const derivedAncestryFlaws = derivedBreakdown
+    ? (derivedBreakdown.ancestryFlaws ?? [])
+        .map((ability) => parsePathbuilderAbility(ability))
+        .filter((ability): ability is PathbuilderAbility => ability !== undefined)
+    : undefined;
 
   const derivedArmors = options.derived?.armor ?? [];
   // json.php lists the equipped shield in the same `armor` array with worn: true.
@@ -891,6 +909,8 @@ export function resolveBuild(
         derivedBackgroundBoosts
       ),
     ].sort((a, b) => a.level - b.level),
+    ancestryBoosts: derivedAncestryBoosts,
+    ancestryFlaws: derivedAncestryFlaws,
     skillIncreases: resolveSkillIncreases(cd.hashMapSkillIncreases ?? undefined),
     trainedSkills: resolveTrainedSkills(
       cd.classOptionalTrainedSkill,

@@ -1013,6 +1013,18 @@ try {
   );
   assert.deepEqual(thesisSelections, [{ name: 'Improved Familiar Attunement', level: 1 }]);
 
+  const eidolonSelections = importer.getSpecialSelectionsForOperation(
+    { title: 'Select an Eidolon' },
+    1,
+    {
+      feats: [],
+      specialSelections: [
+        { slot: 'Eidolon', prompt: 'Select Eidolon Type', value: 'Anger Phantom Eidolon' },
+      ],
+    }
+  );
+  assert.deepEqual(eidolonSelections, [{ name: 'Anger Phantom Eidolon', level: 1 }]);
+
   const naariBlock = { id: 23268, name: 'Naari', type: 'heritage', operations: [], traits: [] };
   const aliasedHeritage = importer.findVersatileHeritageOption(
     { abilityBlocks: [naariBlock], versatileHeritages: [{ id: 22, name: 'Naari', heritage_id: 23268 }] },

@@ -128,6 +128,18 @@ test('ambiguous or absent targets fail closed instead of guessing', () => {
   assert.equal(resolve('item', 'Nonexistent Widget', ['Rope']), undefined);
 });
 
+test('alias targets duplicated by reprints resolve to the shared record', () => {
+  // Pathfinder Society reprints "Cognitive Crossover" under the same current WG
+  // name from two sources; both options are the same feat, so the first is safe.
+  assert.equal(
+    resolve('feat', 'Cognitive Crossover', [
+      "Kreighton's Cognitive Crossover",
+      "Kreighton's Cognitive Crossover",
+    ]),
+    "Kreighton's Cognitive Crossover"
+  );
+});
+
 test('match lists expose ambiguity so callers can report it', () => {
   assert.deepEqual(
     findPathbuilderMatches(
