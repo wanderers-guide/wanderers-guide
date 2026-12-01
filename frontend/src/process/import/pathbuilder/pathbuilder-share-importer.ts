@@ -28,7 +28,7 @@
  */
 
 import { createPathbuilderContentSource, upsertItem, upsertSpell } from '@content/content-creation';
-import { defineDefaultSources, fetchContent, fetchContentPackage, fetchContentSources, fetchCreatureByName } from '@content/content-store';
+import { defineDefaultSources, fetchContent, fetchContentPackage, fetchContentSources } from '@content/content-store';
 import { toMarkdown } from '@content/content-utils';
 import { findFirstSelection, findMatchingOption } from '@import/ftc/import-from-ftc';
 import { getBestArmor, isItemEquippable, isItemImplantable, isItemInvestable } from '@items/inv-utils';
@@ -56,6 +56,7 @@ import {
   PathbuilderCustomFile,
   ResolvedAbilityBoost,
   ResolvedBuild,
+  ResolvedCompanion,
   ResolvedItemRef,
 } from './types';
 import {
@@ -1207,41 +1208,96 @@ function mapDamageType(value: string | null | undefined): string | undefined {
 
 // ─── character construction ───────────────────────────────────────────────────
 
-/** Build a levelled companion snapshot from Pathbuilder's familiar data. */
+/**
+ * Resolve a WG creature template for a Pathbuilder companion. Companion
+ * templates use level -100 so their stats scale from the owning character.
+ */
+async function fetchCompanionTemplate(templateName: string): Promise<Creature | null> {
+  const creatures = await fetchContent<Creature>('creature', { name: templateName });
+  if (creatures.length === 0) return null;
+  return creatures.find((creature) => creature.level === -100) ?? creatures[0];
+}
+
+/**
+ * Pick the eidolon's primary attribute and size from the template's predefined
+ * selects. Pathbuilder does not store these explicitly for every build.
+ */
+function applyEidolonCompanionDefaults(creature: Creature, companion: ResolvedCompanion) {
+  const selections = { ...(creature.operation_data?.selections ?? {}) };
+  const normalize = (value?: string) => value?.trim().toLowerCase();
+  for (const operation of creature.operations ?? []) {
+    if (operation.type !== 'select' || operation.data.modeType !== 'PREDEFINED') continue;
+    const title = normalize(operation.data.title) ?? '';
+    const wanted = title.includes('primary attribute')
+      ? normalize(companion.primaryAttribute ?? 'Strength')
+      : title.includes('size')
+        ? 'medium'
+        : undefined;
+    if (!wanted) continue;
+    const option = (operation.data.optionsPredefined ?? []).find(
+      (candidate) => candidate.type === 'CUSTOM' && normalize(candidate.title) === wanted
+    );
+    if (option) selections[`creature_${operation.id}`] = option.id;
+  }
+  creature.operation_data = { ...(creature.operation_data ?? {}), selections };
+}
+
+/** Build levelled WG companion snapshots from Pathbuilder's pet data. */
 async function buildPathbuilderCompanions(
   resolved: ResolvedBuild,
-  content: Awaited<ReturnType<typeof fetchContentPackage>>
+  content: Awaited<ReturnType<typeof fetchContentPackage>>,
+  warnings: string[]
 ): Promise<Creature[]> {
   const companions = resolved.companions ?? [];
   if (companions.length === 0) return [];
 
-  const template = await fetchCreatureByName('Generic Familiar');
-  if (!template) {
-    throw new Error('Pathbuilder 1:1 familiar mapping failed: WG has no "Generic Familiar" creature');
-  }
+  const out: Creature[] = [];
+  for (const companion of companions) {
+    const template = await fetchCompanionTemplate(companion.templateName);
+    if (!template) {
+      warnings.push(
+        `companion warning: Pathbuilder companion "${companion.name}" (${companion.kind}) has no matching WG creature template "${companion.templateName}"; add it manually.`
+      );
+      continue;
+    }
 
-  return companions.map((companion) => {
     const creature = cloneDeep(template);
     creature.name = companion.name;
-    creature.level = companion.level;
-    creature.experience = 0;
-    creature.hp_current = Math.max(1, 5 * companion.level);
-    creature.operations = (creature.operations ?? []).filter(
-      (operation) => !(operation.type === 'select' && operation.data?.title === 'Select an Ability')
-    );
+    const isFamiliar = companion.kind === 'familiar';
+    if (isFamiliar) {
+      creature.level = companion.level;
+      creature.experience = 0;
+      creature.hp_current = Math.max(1, 5 * companion.level);
+      creature.operations = (creature.operations ?? []).filter(
+        (operation) => !(operation.type === 'select' && operation.data?.title === 'Select an Ability')
+      );
+    } else {
+      // Keep the owner-scaled template level; getEntityLevel resolves -100 to
+      // the owning character's level on the sheet.
+      creature.level = -100;
+    }
 
     const missingAbilities: string[] = [];
-    for (const abilityName of companion.abilities) {
-      const ability = content.abilityBlocks.find((block) => block.name === abilityName && block.type === 'feat');
-      if (!ability) {
-        missingAbilities.push(abilityName);
-        continue;
+    if (isFamiliar) {
+      for (const abilityName of companion.abilities) {
+        const ability = content.abilityBlocks.find(
+          (block) => block.name === abilityName && block.type === 'feat'
+        );
+        if (!ability) {
+          missingAbilities.push(abilityName);
+          continue;
+        }
+        creature.operations = [
+          ...(creature.operations ?? []),
+          {
+            id: crypto.randomUUID(),
+            type: 'giveAbilityBlock',
+            data: { type: 'feat', abilityBlockId: ability.id },
+          },
+        ];
       }
-      creature.operations.push({
-        id: crypto.randomUUID(),
-        type: 'giveAbilityBlock',
-        data: { type: 'feat', abilityBlockId: ability.id },
-      });
+    } else if (companion.kind === 'eidolon') {
+      applyEidolonCompanionDefaults(creature, companion);
     }
 
     const abilitySummary = companion.abilities.length
@@ -1252,23 +1308,27 @@ async function buildPathbuilderCompanions(
       : '';
     creature.details = {
       ...creature.details,
-      description: [creature.details.description, abilitySummary, missingSummary].filter(Boolean).join('\n\n'),
+      description: [creature.details.description, abilitySummary, missingSummary]
+        .filter(Boolean)
+        .join('\n\n'),
     };
     creature.meta_data = {
       ...(creature.meta_data ?? {}),
       pathbuilder: {
         uniqueIdentifier: companion.rawId,
-        type: 1,
+        type: companion.kind === 'familiar' ? 1 : companion.kind === 'eidolon' ? 2 : 0,
         raw: {
-          petType: 1,
-          petName: 'Familiar',
+          petType: companion.kind === 'familiar' ? 1 : companion.kind === 'eidolon' ? 2 : 0,
+          petName: companion.templateName,
           nickname: companion.name,
+          kind: companion.kind,
           abilities: companion.abilities,
         },
       },
     };
-    return creature;
-  });
+    out.push(creature);
+  }
+  return out;
 }
 
 /**
@@ -1509,7 +1569,7 @@ export async function buildCharacter(
   character.details!.conditions = [];
 
   character.companions = {
-    list: await buildPathbuilderCompanions(resolved, content),
+    list: await buildPathbuilderCompanions(resolved, content, warnings),
   };
 
   if (derived) {

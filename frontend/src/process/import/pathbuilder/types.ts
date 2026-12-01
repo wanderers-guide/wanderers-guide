@@ -82,10 +82,15 @@ export type ResolvedTrainedSkill = {
 
 export type ResolvedCompanion = {
   rawId: string;
-  kind: 'familiar';
+  kind: 'familiar' | 'animal-companion' | 'eidolon';
+  /** Display name from Pathbuilder (nickname or pet name). */
   name: string;
+  /** WG creature template to clone (Generic Familiar, Badger, Anger Phantom Eidolon, ...). */
+  templateName: string;
   level: number;
   abilities: string[];
+  /** Eidolon primary attribute; defaults to Strength when the payload is ambiguous. */
+  primaryAttribute?: 'Strength' | 'Dexterity';
 };
 
 export type ResolvedContainer = {

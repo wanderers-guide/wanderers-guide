@@ -467,34 +467,74 @@ export function resolveCompanions(
   unresolved: UnresolvedRef[]
 ): ResolvedCompanion[] {
   const out: ResolvedCompanion[] = [];
+  const seen = new Set<string>();
   for (const [id, pet] of Object.entries(pets ?? {})) {
     // Pathbuilder keeps planned companions in the same map. A companion whose
     // gained level is above the current character level is not active yet.
     const gainedAt = pet.specificGainedLevel ?? pet.characterLevel ?? characterLevel;
     if (gainedAt > characterLevel) continue;
-    if (pet.petType !== 1) {
-      // Only familiars have a native WG template. Animal companions and eidolons
-      // are separate actors; preserve them as a non-blocking warning rather than
-      // dropping them silently or refusing to create the character.
+
+    const petName = pet.petName?.trim();
+    const kind: ResolvedCompanion['kind'] | undefined =
+      pet.petType === 1
+        ? 'familiar'
+        : pet.petType === 2
+          ? 'eidolon'
+          : pet.petType === undefined || pet.petType === 0
+            ? petName
+              ? 'animal-companion'
+              : undefined
+            : undefined;
+    if (!kind) {
       unresolved.push({
         kind: 'companion-warning',
         ref: id,
-        reason: `unsupported Pathbuilder pet type ${String(pet.petType)} (${pet.nickname?.trim() || pet.petName?.trim() || 'unnamed companion'})`,
+        reason: `unsupported Pathbuilder pet type ${String(pet.petType)} (${pet.nickname?.trim() || petName || 'unnamed companion'})`,
       });
       continue;
     }
+
+    const name =
+      pet.nickname?.trim() ||
+      petName ||
+      (kind === 'familiar' ? 'Familiar' : kind === 'eidolon' ? 'Eidolon' : 'Animal Companion');
+    const templateName = kind === 'familiar' ? 'Generic Familiar' : petName || name;
+    // Pathbuilder can list the same companion under two slots (for example the
+    // class feat and the free-archetype feat). Keep one record.
+    const dedupeKey = `${kind}:${templateName}:${name}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    let primaryAttribute: ResolvedCompanion['primaryAttribute'];
+    if (kind === 'eidolon') {
+      // Pathbuilder's eidolon attack refs index the attribute list (0 = Str,
+      // 1 = Dex). The Anger Phantom default is Strength when no ref disagrees.
+      const attacks = Object.values(
+        (pet as unknown as { hashMapEidolonAttacks?: Record<string, { attackAbilityRef?: number }> })
+          .hashMapEidolonAttacks ?? {}
+      );
+      primaryAttribute = attacks.some((attack) => attack.attackAbilityRef === 1)
+        ? 'Dexterity'
+        : 'Strength';
+    }
+
     out.push({
       rawId: id,
-      kind: 'familiar',
-      name: pet.nickname?.trim() || pet.petName?.trim() || 'Familiar',
-      level: pet.characterLevel ?? characterLevel,
-      abilities: [
-        ...new Set(
-          Object.values(pet.hashMapSelectedFamiliarAbilities ?? {})
-            .map((ability) => ability.trim())
-            .filter(Boolean)
-        ),
-      ],
+      kind,
+      name,
+      templateName,
+      level: kind === 'familiar' ? pet.characterLevel ?? characterLevel : -100,
+      abilities:
+        kind === 'familiar'
+          ? [
+              ...new Set(
+                Object.values(pet.hashMapSelectedFamiliarAbilities ?? {})
+                  .map((ability) => ability.trim())
+                  .filter(Boolean)
+              ),
+            ]
+          : [],
+      primaryAttribute,
     });
   }
   return out;
