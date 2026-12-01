@@ -136,6 +136,9 @@ To be able to log in, you need to have a user in the local database.
 </Step>
 </Steps>
 
+Bundled application fonts are included in the offline app cache with its HTML and
+styles, so a cached sheet retains its typography when the network is unavailable.
+
 ## Patreon API v2 configuration
 
 Patreon retired API v1 on October 7, 2026. Register a v2 application under the
@@ -148,10 +151,17 @@ set `VITE_PATREON_CLIENT_ID` to the same public ID before building the frontend.
 WG's hosted frontend defaults to its registered v2 public client ID; self-hosts
 must override it with their own creator application's ID. Client secrets remain
 server-only.
-Keep `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` for existing grants. New
-links record their issuing client so token refresh uses the correct credentials.
+Only the configured v2 client can authorize or refresh a link. New links record
+their issuing client and granted scopes. The old `PATREON_CLIENT_ID` and
+`PATREON_CLIENT_SECRET` are unused; refreshing a v1 token preserves v1 scopes and
+cannot migrate it to v2.
 The Account settings contain a collapsed Patreon section whose header shows the
-saved connection independently of paid tier. Expand it to view Membership and
+connection independently of paid tier. Unmarked links show **Update required**;
+proven incompatible grants show
+**Reconnect required**. Both provide an explicit in-app action and label their
+membership last known. Missing metadata does not invalidate a working v2 token:
+paid operations verify that token through v2 without relabeling its issuer.
+Expand it to view Membership and
 the explicit Connect to Patreon or Reconnect action. Clicking the section header
 only opens settings; it does not start OAuth. GM sharing controls remain inside
 the Patreon section for Game Master members.
@@ -160,14 +170,90 @@ no paid access from the connection alone.
 The authorization request needs only `identity identity[email]`: Patreon returns
 memberships to the app creator's campaign without access to unrelated memberships.
 
-Release the matching frontend and all functions that import `_shared/patreon.ts`
-together, using the repository's release inventory. Verify a real consenting
-patron can connect and receive their correct tier before declaring the incident
-resolved. Fixtures cannot verify client registration, secrets, approved redirects,
-or whether an existing v1 grant is accepted by v2. Some old grants may require a
-fresh connection using Reconnect in Account's Patreon section; provider failures
-retain stored links and group data while paid operations fail closed. They produce no
-recovery messages. See [Patreon's migration guide](https://docs.patreon.com/#migrating-from-api-v1-to-api-v2).
+Creator-side verification can keep existing patrons working without replacing their
+personal OAuth grants. WG matches the saved Patreon **user ID** to the fixed campaign's
+v2 member relationship, and uses `currently_entitled_tiers` as the authority. A member
+UUID differs from a user ID. Cancellation and a null next charge date do not end benefits
+while Patreon still reports an entitled tier, including paid-through annual memberships,
+gifts and trials. There are no billing/charge writes.
+
+Apply `20261117000000_patreon_creator_verification.sql` before the matching functions.
+Creator access/refresh credentials belong to the existing v2 client and are initialized
+once through the service-only `patreon_creator_initialize` RPC. They are encrypted in
+Supabase Vault; campaign observations and rollout state live in the unexposed
+`wg_patreon_private` schema, outside public data exports. Never paste tokens into chats,
+logs or issue descriptions, and never copy creator credentials into a customer profile.
+`patreon_creator_configure` initially allowlists at most two account UUIDs. Only expand
+`p_all` after a real two-account pilot verifies paid access, correct tier, and unchanged
+personal tokens, links, group metadata and characters. The pilot requires no patron
+reauthorization. Existing v1 personal grants remain v1; creator verification supplies the
+v2 membership check without claiming to convert their scopes.
+
+Set `PATREON_CREATOR_ENABLED=true` only after provisioning. Apply
+`20261117010000_patreon_creator_scheduler.sql` for the periodic trigger. It enables
+Supabase's `pg_cron` and `pg_net` extensions and registers an **inactive, unprovisioned**
+`wg-patreon-memberships` job. Use the pinned Docker image's stock configuration
+(`postgres -D /etc/postgresql`), which includes Supautils' extension permissions.
+Managed Supabase uses the same supported extension-enablement path.
+
+Generate a random 32-byte signing key encoded as 64 lowercase hex characters. Set it
+as the edge secret `PATREON_SCHEDULER_KEY`, then provision it in Vault through the
+service-only `patreon_creator_scheduler_configure(p_endpoint, p_anon_key,
+p_signing_key, p_active)` RPC. Use this project's HTTPS function URL and **public anon
+JWT**, never a service key. Provision with `p_active=false`, verify the deployed signed receiver, then enable
+a supervised periodic pilot and verify its HTTP results and snapshot advances. Only
+then rely on the unattended job. The final schedule is `3,18,33,48 * * * *` in UTC, every 15 minutes.
+
+The timer invokes the existing fenced reconciliation endpoint. It sends only the public
+anon JWT, a timestamp and an HMAC-SHA256 signature of the fixed operation
+`POST\nsync-patreon-memberships\n<unix_seconds>`. The body is unused. Signatures expire
+after five minutes and cannot control an account or operation. Signing material stays
+in Vault and edge secrets: `pg_net` temporarily stores outgoing headers in a queue that
+database-login roles can read. Never put a creator grant, service key, or reusable
+manual capability in that queue or `cron.job.command`. Verify cron execution, the
+correlated `last_request_id` HTTP result, and an advancing creator `observed_at`;
+a successful enqueue alone does not prove reconciliation succeeded.
+
+GitHub Actions is **manual recovery only**, because its scheduled events can be delayed
+or dropped beyond the one-hour freshness limit. The retained `patreon-memberships.yml`
+`workflow_dispatch` uses the random capability in GitHub secret `WG_PATREON_SYNC_SECRET`
+and its edge-secret SHA-256 digest `PATREON_SYNC_SECRET_SHA256`, plus the public
+`WG_MONITOR_ANON_KEY` variable. Both authentication modes retain gateway JWT verification
+and call the same complete, atomic campaign scan. Incomplete scans never remove benefits.
+
+Fresh databases and branches without data have no scheduler credentials and send no
+requests. A full-data branch or physical restore can copy active jobs and Vault keys:
+rotate the signing key in **production Vault and the edge receiver** immediately after
+creating such a copy, and disable copied jobs. An inactive migration default does not
+protect full-data restores by itself. See [Supabase's restore guidance](https://supabase.com/kb/troubleshooting/how-to-stop-pg_cron-jobs-from-running-on-a-restored-project-or-branch).
+
+Observation ordering uses scan start rather than publication time, so a personal v2
+authorization completed during pagination remains newer than earlier pages.
+Paid operations require a snapshot no older than one hour and preserve the application
+session and saved connection on errors. Creator access tokens refresh automatically
+before known expiry, or once on a 401, using the existing v2 client secret. A durable
+lease fences refreshes; save the rotated pair in Vault before any further provider I/O.
+An ambiguous refresh or uncertain persistence blocks further exchanges for operator
+recovery rather than replaying an old refresh grant. Inspect the scheduled workflow's
+failure status and creator state; never recover by overwriting a possibly rotated pair
+with an old portal value. Reprovision only from a confirmed current creator grant.
+
+Release the matching frontend and all functions that import `_shared/patreon.ts`, plus
+`get-user` and `sync-patreon-memberships`, using the release inventory. The Account status
+becomes Connected under creator verification; an unavailable check displays Last known
+membership rather than requesting a personal reconnect. Visible tabs refresh their
+profile every five minutes and on focus. New personal v2 authorizations newer than the
+campaign snapshot retain their verified tier until reconciliation catches up. Creation
+requests are never replayed automatically. Without creator provisioning, personal links
+still require valid v2 authorization; v1 refresh cannot add v2 permissions.
+
+A v2-connected GM must still have the live Game Master tier to sponsor virtual
+benefits. Players with a healthy sponsor need no personal Patreon link; a sponsor
+migration error directs them to their GM. Existing group listing and removal
+remain available for cleanup, while adding members and regenerating codes require
+verified v2 access. Member lists contain only user IDs and display names.
+Rotated credentials are saved before validating their returned scopes, and
+conditional writes cannot replace a newer connection or group update. See [Patreon's migration guide](https://docs.patreon.com/#migrating-from-api-v1-to-api-v2).
 
 Regression coverage is included in `npm run test:api:boundaries`,
 `npm --prefix frontend run test:infra`, and
@@ -666,13 +752,21 @@ store isolation.
 
 The same suite runs in CI on every PR via the `e2e` workflow. See [`.github/workflows/e2e.yml`](https://github.com/wanderers-guide/wanderers-guide/blob/main/.github/workflows/e2e.yml).
 
+## Deno test dependency integrity
+
+The API test runner maps the generated esm.sh tslib URL to the same `tslib@2.8.1`
+release from npm. Its registry integrity is pinned in `supabase/functions/_tests/deno.lock`; frozen
+lock checking stays enabled. This avoids regional rebuilds of the CDN-generated
+module changing its checksum without changing the package version. Deno uses its
+own package cache rather than requiring a local Node installation directory.
+
 ## Running the API tests
 
 Beyond the UI Cypress suite, the Edge Functions have their own [Deno-based test harness](https://github.com/wanderers-guide/wanderers-guide/tree/main/supabase/functions/_tests):
 
 ```bash
 npm run docker:start                      # supabase stack must be up
-npm run test:api                          # cd supabase && deno test --allow-net --allow-env --allow-read functions/_tests/
+npm run test:api                          # cd supabase && deno test --config=functions/_tests/deno.json --allow-net --allow-env --allow-read functions/_tests/
 ```
 
 The harness covers the auth-routing flow plus one representative test per pattern (find / create / update / delete / search), so a regression in the shared `connect()` wrapper or one of those patterns shows up immediately.
@@ -763,6 +857,12 @@ Other migrations execute normally. Only Tech Core's `NULL` and empty-array
 dependency representations are equivalent; nonempty dependencies still fail.
 Run `node --test scripts/content-bootstrap.test.mjs` for the shell boundary checks;
 these do not start Docker and do not replace the native PostgreSQL checks.
+
+The Treasure Vault replay accepts the reviewed November snapshot feat counts for
+Player Core, Monster Core, and Divine Mysteries only when the actual feat rows
+match. The compatibility helper projects the prior counter values for the
+historical comparison. The rest of each source record and all protected content
+still have to match the original proof, and seeding retains the published counts.
 
 The historical native fixture adds
 only the exact captured Tech Core source and Junk trait immediately before the

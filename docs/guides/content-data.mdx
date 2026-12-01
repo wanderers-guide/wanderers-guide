@@ -103,6 +103,13 @@ calculated class feature IDs, including replacement features and either dual cla
 
 Conditional choices within selected feats remain visible alongside ordinary grants.
 This includes dedication skill choices and feat choices in Free Archetype slots.
+Free Archetype slots resolve in level order with class feats. A sorcerer who takes
+Champion Dedication at level 2 gains light and medium armor training, then gains
+heavy armor training from Armor Proficiency at level 3.
+
+Taking Deity’s Domain through Basic Devotion lists the chosen focus spell under
+Champion on the Spells tab. It uses the divine tradition and Charisma.
+
 Standalone list expressions such as `{{FEAT_NAMES}}` display their entries. Use
 `INCLUDES` when testing list membership inside an arithmetic expression.
 
@@ -365,6 +372,28 @@ below expert, and otherwise offers only trained skills, including trained Lore.
 Its saved choice remains valid when recalculated and cannot grant expert in an
 untrained alternative skill.
 
+When conditional operations represent the same skill or Lore pick at different
+ranks, give them distinct operation IDs and the same `data.skillChoice.id`.
+Keep a different choice ID for each independent pick, such as Lorekeeper Shisk's
+Lore and regular skill. The saved key is scoped to the choice's owning occurrence.
+The active branch still determines the options and applies its own rank.
+
+For existing content, list exact old selector IDs in `skillChoice.previousIds`
+in precedence order. For predefined skill options, `skillChoice.previousOptions`
+maps old adjustment UUIDs to skill variables such as `SKILL_ARCANA`. New predefined
+choices save the skill variable. Older choices are read in place, and a new
+selection saves under the shared ID. A present shared key wins over old keys.
+Clearing the choice removes its shared key and the listed previous keys.
+
+Common Core Skilled Human and Lorekeeper Shisk now retain the chosen skills at
+level 5. Dual Studies retains its skill when its rule switches at level 7.
+Stage `20261118000000_shared_skill_choices.sql` immediately before publishing
+the compatible frontend so the catalog can pass release verification. Older
+clients still use the existing selector IDs until they reload. Once players
+save under the new shared keys, keep `skillChoice` support in rollback builds.
+The migration checks the exact previous operations and leaves character rows
+alone.
+
 Known spells use the saved ranks for their own casting source. A spell learned from
 two sources appears once per rank in each source; distinct heightened versions remain
 available within that source.
@@ -617,3 +646,12 @@ Numeric conditions use a variable's calculated value, including typed bonuses
 from active modes. This lets a mode raise a counter such as `CURSEBOUND` and have
 dependent conditions match the value shown by inline expressions. Companion
 calculations refresh when their owner's calculated variables change.
+
+### Saved domain choices
+
+The domain picker reads both historical custom-choice UUIDs and the current domain
+feat IDs. Reopening an older character resolves its choice without rewriting saved
+character data. Changing a recovered choice retains its existing selection path;
+clearing it removes both historical selector paths so an old choice cannot reappear.
+Source filters still control the available catalog options. Domain spell selection
+remains explicit through the existing initial and advanced spell pickers.

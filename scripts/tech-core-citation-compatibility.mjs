@@ -288,6 +288,26 @@ export function prepare(repository, proposalPath) {
   const originalRequirements = JSON.parse(
     files["supabase/release/requirements.json"],
   );
+  const championDomain = '20261118020000_champion_domain_casting_source.sql';
+  const championRequirement = originalRequirements[championDomain];
+  assert.deepEqual(championRequirement, { check: 'champion-domain-casting-source.sql', order: 'before-functions' });
+  delete originalRequirements[championDomain];
+  const snapshotCounts = '20261118010000_treasure_vault_snapshot_counts.sql';
+  const snapshotCountsRequirement = originalRequirements[snapshotCounts];
+  assert.deepEqual(snapshotCountsRequirement, {check:'treasure-vault-terminal-status.sql',order:'before-functions'});
+  delete originalRequirements[snapshotCounts];
+  const sharedSkillChoices = '20261118000000_shared_skill_choices.sql';
+  const sharedSkillChoiceRequirement = originalRequirements[sharedSkillChoices];
+  assert.deepEqual(sharedSkillChoiceRequirement, {check:'shared-skill-choices.sql',order:'before-functions'});
+  delete originalRequirements[sharedSkillChoices];
+  const schedulerUpgrade = '20261117010000_patreon_creator_scheduler.sql';
+  const schedulerRequirement = originalRequirements[schedulerUpgrade];
+  assert.deepEqual(schedulerRequirement, {check:'patreon-scheduler.sql',order:'before-functions'});
+  delete originalRequirements[schedulerUpgrade];
+  const creatorUpgrade = '20261117000000_patreon_creator_verification.sql';
+  const creatorRequirement = originalRequirements[creatorUpgrade];
+  assert.deepEqual(creatorRequirement, {check:'patreon-creator.sql',order:'before-functions'});
+  delete originalRequirements[creatorUpgrade];
   const rustUpgrade = '20261015000000_rust_cloud_release_compatibility.sql';
   const rustRequirement = originalRequirements[rustUpgrade];
   assert.deepEqual(rustRequirement, {check:'treasure-vault-terminal-status.sql',order:'before-functions'});
@@ -333,6 +353,11 @@ export function prepare(repository, proposalPath) {
   originalRequirements[curatorUpgrade] = curatorRequirement;
   originalRequirements[bookCountUpgrade] = bookCountRequirement;
   originalRequirements[modeCountUpgrade]=modeCountRequirement;
+  originalRequirements[creatorUpgrade]=creatorRequirement;
+  originalRequirements[schedulerUpgrade]=schedulerRequirement;
+  originalRequirements[sharedSkillChoices]=sharedSkillChoiceRequirement;
+  originalRequirements[snapshotCounts]=snapshotCountsRequirement;
+  originalRequirements[championDomain] = championRequirement;
   originalRequirements[pathbuilderUpgrade] = pathbuilderRequirement;
   let suppliedRows;
   if (proposalPath) {
@@ -404,10 +429,10 @@ export function prepare(repository, proposalPath) {
     requirements[migration].check = check;
     return { migration, before, after: requirements[migration] };
   });
-  assert.equal(Object.keys(requirements).length, 114);
+  assert.equal(Object.keys(requirements).length, 119);
   assert.equal(
     new Set(Object.values(requirements).map((entry) => entry.check)).size,
-    72,
+    76,
   );
   if (!proposalPath) {
     assert.equal(

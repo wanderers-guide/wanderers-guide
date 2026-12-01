@@ -31,6 +31,7 @@ import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAtom, useAtomValue } from 'jotai';
 import { supabase } from './main';
 import Layout from './nav/Layout';
+import { PatreonMigrationNotice } from './nav/PatreonMigrationNotice';
 import AddNewLoreModal from '@modals/AddNewLoreModal';
 import { phoneQuery } from '@utils/mobile-responsive';
 import { resetContentStore, setContentCacheActor } from '@content/content-store';
@@ -131,6 +132,24 @@ export default function App() {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted || (event === 'INITIAL_SESSION' && authRevision > 0)) return;
       authRevision += 1;
+      if (event === 'SIGNED_IN') {
+        // The SDK can queue SIGNED_IN from an earlier callback after a refresh has revoked it.
+        // Confirm outside the Auth callback's lock; an older callback cannot restore that session.
+        const revision: number = authRevision;
+        queueMicrotask(() => {
+          void supabase.auth
+            .getSession()
+            .then(({ data, error }) => {
+              if (!mounted || authRevision !== revision || error) return;
+              setContentCacheActor(data.session?.user.id ?? null);
+              setSession(data.session);
+              if (data.session) resetSessionExpired();
+              else clearUserData();
+            })
+            .catch(() => console.warn('Unable to confirm the current sign-in session.'));
+        });
+        return;
+      }
       setContentCacheActor(session?.user.id ?? null);
       setSession(session);
       if (session) resetSessionExpired();
@@ -405,6 +424,7 @@ export default function App() {
         <Box style={{ zoom: sheetTheme.zoom ?? 1, '--wg-page-zoom': sheetTheme.zoom ?? 1 }}>
           <Layout>
             {/* Outlet is where react-router will render child routes */}
+            {session && location.pathname !== '/auth/patreon/redirect' && <PatreonMigrationNotice user={account} />}
             <Outlet />
           </Layout>
         </Box>
