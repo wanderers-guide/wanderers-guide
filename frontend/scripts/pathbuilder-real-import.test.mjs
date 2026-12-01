@@ -325,6 +325,7 @@ try {
       // This case tests armor identity, not a trusted AC oracle.
       acTotal: undefined,
     },
+    allowUnverifiedAc: true,
   });
   assert.equal(fullPlateOutcome.ok, true, fullPlateOutcome.ok ? '' : fullPlateOutcome.error);
   const fullPlateEntry = fullPlateOutcome.character.inventory.items.find(
