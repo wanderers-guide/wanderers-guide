@@ -3266,12 +3266,12 @@ async function resolveSelections(
 
   // Pathbuilder's remastered ancestry feats can replace a legacy fixed skill
   // training with a recorded choice (for example Goloma Lore's Stealth grant
-  // becoming Nature). Apply choices WG has no selector for, and lower fixed
-  // grants the source did not keep. This is scoped to multi-level training
-  // choices so level-1 class skill selectors keep their existing routing.
+  // becoming Nature). Apply recorded trainings that no WG selector consumed,
+  // and lower fixed grants the source did not keep. Consumed entries are
+  // skipped, so this only fills genuine selector gaps (including Int-granted
+  // trainings that WG routes through its level-1 class selectors).
   const remainingTrainedSkills = new Map(skillConsumed);
   for (const trained of resolved.trainedSkills) {
-    if (trained.level <= 1) continue;
     const key = `${trained.level}:${labelToVariable(trained.skill)}`;
     const used = remainingTrainedSkills.get(key) ?? 0;
     if (used > 0) {
