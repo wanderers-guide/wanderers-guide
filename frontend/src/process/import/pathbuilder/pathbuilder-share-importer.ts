@@ -1775,14 +1775,25 @@ async function validatePathbuilderDerived(
     thievery: 'SKILL_THIEVERY',
   };
 
+  // Pathbuilder tracks one spell-attack rank per tradition, but WG models a
+  // single SPELL_ATTACK variable shared by every tradition. Compare that variable
+  // against the highest tradition rank instead of each tradition individually;
+  // otherwise a lower-rank innate tradition (for example an occult innate spell
+  // on an arcane Magus) is reported as a false mismatch.
+  const spellcastingRanks = Object.entries(derived.proficiencies ?? {})
+    .filter(([name, rank]) => name.startsWith('casting') && typeof rank === 'number' && rank > 0)
+    .map(([, rank]) => rank as number);
+  const highestSpellcastingRank =
+    spellcastingRanks.length > 0 ? Math.max(...spellcastingRanks) : undefined;
+
   for (const [sourceName, sourceRank] of Object.entries(derived.proficiencies ?? {})) {
     if (typeof sourceRank !== 'number') continue;
     // These Starfinder-only skills have no PF2e variable and are untrained here.
     if ((sourceName === 'piloting' || sourceName === 'computers') && sourceRank === 0) continue;
+    // Traditions are validated together through the single shared variable below.
+    if (sourceName.startsWith('casting')) continue;
 
-    const variableName = sourceName.startsWith('casting')
-      ? sourceRank === 0 ? null : 'SPELL_ATTACK'
-      : proficiencyNames[sourceName];
+    const variableName = proficiencyNames[sourceName];
     if (!variableName) {
       if (sourceRank !== 0) {
         fatalMismatches.push(
@@ -1808,6 +1819,25 @@ async function validatePathbuilderDerived(
       fatalMismatches.push(
         `proficiency ${sourceName}: Pathbuilder ${expectedType}, WG ${actualType} (${variableName})`
       );
+    }
+  }
+
+  if (highestSpellcastingRank !== undefined) {
+    const expectedType = proficiencyRanks[highestSpellcastingRank];
+    const variable = getVariable('CHARACTER', 'SPELL_ATTACK');
+    if (!expectedType) {
+      fatalMismatches.push(
+        `proficiency spellcasting: unsupported Pathbuilder rank code ${highestSpellcastingRank}`
+      );
+    } else if (!variable || variable.type !== 'prof') {
+      fatalMismatches.push('proficiency spellcasting: native WG variable SPELL_ATTACK is missing');
+    } else {
+      const actualType = compileProficiencyType(variable.value);
+      if (actualType !== expectedType) {
+        fatalMismatches.push(
+          `proficiency spellcasting: Pathbuilder ${expectedType}, WG ${actualType} (SPELL_ATTACK)`
+        );
+      }
     }
   }
 
@@ -2208,6 +2238,9 @@ export function getSpecialSelectionsForOperation(
 ): { name: string; level: number }[] {
   const title = selection?.title ?? '';
   const normalizedTitle = labelToVariable(title.replace(/^select\s+(?:an?\s+)?/i, ''));
+  const selectedFeatNames = (resolved.feats ?? [])
+    .filter((feat) => feat.level === level)
+    .map((feat) => labelToVariable(feat.name));
   const matches = resolved.specialSelections
     .filter((special) => {
       const prompt = labelToVariable(special.prompt.replace(/^select\s+(?:an?\s+)?/i, ''));
@@ -2232,9 +2265,24 @@ export function getSpecialSelectionsForOperation(
       // the selector "Select a Thesis Topic". The recorded value is already one of
       // the native options, so only the prompt wording needs to be bridged.
       const isThesisSelector = /\bthesis\b/i.test(title) && /\bthesis\b/i.test(special.prompt);
+      // Feats such as Assurance or Canny Acumen expose generic child selectors
+      // ("Select a Skill", "Select an Option"), while Pathbuilder records the
+      // choice under a feat-qualified prompt ("Select Assurance Skill",
+      // "Select Acumen"). Match that prompt against this level's selected feats.
+      const isSelectedFeatPrompt =
+        prompt.length >= 4 &&
+        selectedFeatNames.some(
+          (name) =>
+            name.length > 0 &&
+            (name === prompt || name.endsWith('_' + prompt) || prompt.startsWith(name + '_'))
+        );
 
       return (
-        prompt === normalizedTitle || isBlessingSelector || isDevotionSpellSelector || isThesisSelector
+        prompt === normalizedTitle ||
+        isBlessingSelector ||
+        isDevotionSpellSelector ||
+        isThesisSelector ||
+        isSelectedFeatPrompt
       );
     })
     .map((special) => ({ name: special.value, level }));
@@ -2591,6 +2639,7 @@ async function resolveSelections(
         !resolved.identity.keyAbility;
       let requestedSelections: { name: string; level: number }[] = [];
       let result: Pick<ObjectWithUUID, '_select_uuid'> | null = previouslySelectedOption;
+      let featChildSkillSelection = false;
 
       const isFreeArchetypeRootSelector =
         selectionId.startsWith('9594307d-b111-437f-a55a-de101e8d46b1-');
@@ -2637,10 +2686,47 @@ async function resolveSelections(
             const origin = getAbilityBoostOriginForPath(current.path);
             if (origin) {
               const cursorKey = origin + ':' + selectionLevel;
-              const cursor = abilityBoostCursors.get(cursorKey) ?? 0;
+              let cursor = abilityBoostCursors.get(cursorKey) ?? 0;
               const candidates = resolved.abilityBoosts.filter(
                 (boost) => boost.origin === origin && boost.level === selectionLevel
               );
+              // Remastered ancestries can grant more free boosts than the current
+              // WG printing exposes (for example PC2 Vishkanya versus the older
+              // Impossible Lands record). Preserve the extra Pathbuilder boosts as
+              // character-scoped operations so final ability scores still match.
+              if (origin === 'ancestry') {
+                const extras: typeof candidates = [];
+                while (cursor < candidates.length) {
+                  const candidate = candidates[cursor];
+                  const legal = findPathbuilderOption(
+                    [{ name: pathbuilderAbilityLabel(candidate.ability), level: selectionLevel }],
+                    options,
+                    selectionLevel
+                  );
+                  if (legal) break;
+                  extras.push(candidate);
+                  cursor++;
+                }
+                for (const extra of extras) {
+                  const label = pathbuilderAbilityLabel(extra.ability);
+                  character.custom_operations = [
+                    ...(character.custom_operations ?? []),
+                    {
+                      id: crypto.randomUUID(),
+                      type: 'adjValue',
+                      data: {
+                        variable: `ATTRIBUTE_${extra.ability.toUpperCase()}`,
+                        value: { value: 1 },
+                      },
+                    },
+                  ];
+                  character.options = { ...(character.options ?? {}), custom_operations: true };
+                  resolved.hints.push(
+                    `Ancestry: applied extra Pathbuilder free boost ${label} outside WG's ancestry selector`
+                  );
+                }
+                if (extras.length > 0) abilityBoostCursors.set(cursorKey, cursor);
+              }
               const candidate = candidates[cursor];
               requestedSelections = candidate
                 ? [{ name: pathbuilderAbilityLabel(candidate.ability), level: candidate.level }]
@@ -2651,39 +2737,61 @@ async function resolveSelections(
           }
         }
       } else if (skillSelection) {
-        // Training and rank-increase selectors can share a level. Route by the
-        // selector's own proficiency adjustment so a level-7 increase cannot
-        // consume the level-7 INT-granted training choice (or vice versa).
-        const skillAdjustment = current.selection?.selection?.skillAdjustment;
-        const candidates = (skillAdjustment === 'T'
-          ? resolved.trainedSkills
-          : skillAdjustment !== undefined
-            ? resolved.skillIncreases
-            : [...resolved.trainedSkills, ...resolved.skillIncreases]
-        )
-          .map(({ skill, level }) => ({ name: skill, level }))
-          .filter((selection) => selection.level === selectionLevel);
-        const optionSets = collectSelectionOptionSets(results);
-        const compatibilityCount = (name: string): number =>
-          optionSets.filter((set) =>
-            set.some((option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(name))
-          ).length;
-        const available = candidates.filter((candidate) => {
-          const key = `${selectionLevel}:${labelToVariable(candidate.name)}`;
-          const used = skillConsumed.get(key) ?? 0;
-          const total = candidates.filter((other) => labelToVariable(other.name) === labelToVariable(candidate.name)).length;
-          if (used >= total) return false;
-          return options.some(
-            (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+        const specialSkillChoices = getSpecialSelectionsForOperation(
+          current.selection?.selection,
+          selectionLevel,
+          resolved
+        ).filter((choice) => findPathbuilderOption([choice], options, selectionLevel));
+        if (specialSkillChoices.length > 0) {
+          featChildSkillSelection = true;
+          requestedSelections = specialSkillChoices;
+        } else {
+          // Training and rank-increase selectors can share a level. Route by the
+          // selector's own proficiency adjustment so a level-7 increase cannot
+          // consume the level-7 INT-granted training choice (or vice versa).
+          const skillAdjustment = current.selection?.selection?.skillAdjustment;
+          const candidates = (skillAdjustment === 'T'
+            ? resolved.trainedSkills
+            : skillAdjustment !== undefined
+              ? resolved.skillIncreases
+              : [...resolved.trainedSkills, ...resolved.skillIncreases]
+          )
+            .map(({ skill, level }) => ({ name: skill, level }))
+            .filter((selection) => selection.level === selectionLevel);
+          const optionSets = collectSelectionOptionSets(results);
+          const compatibilityCount = (name: string): number =>
+            optionSets.filter((set) =>
+              set.some((option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(name))
+            ).length;
+          const available = candidates.filter((candidate) => {
+            const key = `${selectionLevel}:${labelToVariable(candidate.name)}`;
+            const used = skillConsumed.get(key) ?? 0;
+            const total = candidates.filter((other) => labelToVariable(other.name) === labelToVariable(candidate.name)).length;
+            if (used >= total) return false;
+            return options.some(
+              (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+            );
+          });
+          // Narrow selectors must claim their restricted skills before broad selectors
+          // consume them. The broad selector has more compatible option sets, so sort
+          // the fewest-compatible skills first.
+          available.sort(
+            (left, right) => compatibilityCount(left.name) - compatibilityCount(right.name)
           );
-        });
-        // Narrow selectors must claim their restricted skills before broad selectors
-        // consume them. The broad selector has more compatible option sets, so sort
-        // the fewest-compatible skills first.
-        available.sort(
-          (left, right) => compatibilityCount(left.name) - compatibilityCount(right.name)
-        );
-        requestedSelections = available[0] ? [available[0]] : [];
+          if (available[0]) {
+            requestedSelections = [available[0]];
+          } else {
+            // A rebuilt operation tree can surface the same level's increase more
+            // than once. Reuse a legal source skill rather than leaving a selector
+            // unresolved; proficiency caps still prevent an illegal extra rank.
+            const legal = candidates.filter((candidate) =>
+              options.some(
+                (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+              )
+            );
+            requestedSelections = legal[0] ? [legal[0]] : [];
+          }
+        }
       } else if (languageSelection) {
         requestedSelections = resolved.languages.map((name) => ({ name, level: selectionLevel }));
       } else if (/\bfeat\b/i.test(current.selection?.selection?.title ?? '')) {
@@ -2890,7 +2998,7 @@ async function resolveSelections(
             abilityBoostCursors.set(cursorKey, (abilityBoostCursors.get(cursorKey) ?? 0) + 1);
           }
         }
-        if (!selectionKeyWasResolved && skillSelection && requestedSelections.length === 1) {
+        if (!selectionKeyWasResolved && skillSelection && !featChildSkillSelection && requestedSelections.length === 1) {
           const key = `${selectionLevel}:${labelToVariable(requestedSelections[0].name)}`;
           skillConsumed.set(key, (skillConsumed.get(key) ?? 0) + 1);
         }

@@ -132,6 +132,17 @@ export function parseFeatValue(value: string): { category?: string; qualifier?: 
   const parts = value.split('_');
   if (parts.length === 1) return { name: value };
   if (parts.length === 2) return { category: parts[0], name: parts[1] };
+  // Qualifiers can contain their own underscore ("ARCHETYPE_VEIL_DANCER_Hush").
+  // The feat name starts at the first mixed/lower-case token; everything between
+  // the category and that token is the qualifier.
+  const nameIndex = parts.findIndex((part, index) => index > 0 && /[a-z]/.test(part));
+  if (nameIndex > 1) {
+    return {
+      category: parts[0],
+      qualifier: parts.slice(1, nameIndex).join('_'),
+      name: parts.slice(nameIndex).join('_'),
+    };
+  }
   return { category: parts[0], qualifier: parts[1], name: parts.slice(2).join('_') };
 }
 
@@ -362,7 +373,8 @@ export function resolveAncestryFreeBoosts(
 export function resolveBackgroundBoosts(
   limitedSelection: number | undefined,
   freeSelection: number | undefined,
-  unresolved: UnresolvedRef[]
+  unresolved: UnresolvedRef[],
+  derivedBoosts: PathbuilderAbility[] = []
 ): ResolvedAbilityBoost[] {
   const out: ResolvedAbilityBoost[] = [];
   for (const [field, index] of [
@@ -373,6 +385,14 @@ export function resolveBackgroundBoosts(
     const ability = abilityAt(index);
     if (ability) out.push({ level: 1, ability, origin: 'background' });
     else recordInvalidAbilityIndex(unresolved, field, index);
+  }
+  // Remastered backgrounds can grant a second fixed boost that the share payload
+  // does not serialise in getBackgroundBoostFreeSelection. The derived export is
+  // authoritative for those totals when available.
+  for (const ability of derivedBoosts) {
+    if (!out.some((boost) => boost.ability === ability)) {
+      out.push({ level: 1, ability, origin: 'background' });
+    }
   }
   return out;
 }
@@ -402,10 +422,18 @@ export function resolveTrainedSkills(
   for (const [key, skills] of Object.entries(choices ?? {})) {
     if (!Array.isArray(skills)) continue;
     const standard = /^standardSelection(\d+)?$/.exec(key.trim());
+    const intelligenceBoost = /^sourceIntelligenceBoost(\d+)$/i.exec(key.trim());
     const trailingDigits = /(\d+)[a-z]?$/i.exec(key.trim());
     let level = 1;
     if (standard) {
       level = standard[1] ? Number(standard[1]) : 1;
+    } else if (intelligenceBoost) {
+      // WG exposes every Int-granted training through its level-1 class skill
+      // selectors, even though Pathbuilder records the level where the Int boost
+      // was taken. Keep future boosts out, then route earned ones to level 1.
+      const earnedAt = Number(intelligenceBoost[1]);
+      if (earnedAt > characterLevel) continue;
+      level = 1;
     } else if (trailingDigits) {
       const digits = trailingDigits[1];
       const direct = Number(digits);
@@ -628,6 +656,10 @@ export function resolveBuild(
     !!rawArmorName && isPathbuilderUuid(rawArmorName) && !armorCustomFile;
   const rawIsUnarmoredPlaceholder =
     normalizePathbuilderToken(rawArmorName ?? '') === 'UNARMORED';
+
+  const derivedBackgroundBoosts = (options.derived?.abilities?.breakdown?.backgroundBoosts ?? [])
+    .map((ability) => parsePathbuilderAbility(ability))
+    .filter((ability): ability is PathbuilderAbility => ability !== undefined);
 
   const derivedArmors = options.derived?.armor ?? [];
   // json.php lists the equipped shield in the same `armor` array with worn: true.
@@ -855,7 +887,8 @@ export function resolveBuild(
       ...resolveBackgroundBoosts(
         cd.backgroundBoostLimitedSelection ?? undefined,
         cd.getBackgroundBoostFreeSelection ?? undefined,
-        unresolved
+        unresolved,
+        derivedBackgroundBoosts
       ),
     ].sort((a, b) => a.level - b.level),
     skillIncreases: resolveSkillIncreases(cd.hashMapSkillIncreases ?? undefined),
