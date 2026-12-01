@@ -205,7 +205,7 @@ const attributeSelect = (id, title = 'Select an Attribute') => ({
 
 const pathbuilderCharacterData = {
   characterLevel: 7,
-  characterName: 'Arsene (Reset)',
+  characterName: 'Test Character',
   ancestry: 'Fleshwarp',
   heritage: 'Ifrit',
   className: 'Wizard',
@@ -355,7 +355,7 @@ const derived = {
 };
 
 // This intentionally small content fixture does not contain every rule option
-// for Arsene's class feature tree. Preflight must surface the missing required
+// for the class feature tree. Preflight must surface the missing required
 // selection as structured UI data rather than silently choosing or persisting it.
 const preflightOutcome = await buildCharacter(
   resolved,

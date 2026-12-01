@@ -317,12 +317,12 @@ test('invalid ability indexes are reported instead of silently disappearing', ()
   );
 });
 
-/** Verify the full imported boost set for Arsene can be represented by native WG selectors. */
-test('Arsene ability boosts retain every Pathbuilder choice', () => {
-  const arsene = resolveBuild(
+/** Verify the full imported boost set can be represented by native WG selectors. */
+test('ability boosts retain every Pathbuilder choice', () => {
+  const resolvedBuild = resolveBuild(
     {
       characterData: {
-        characterName: 'Arsene (Reset)',
+        characterName: 'Test Character',
         characterLevel: 7,
         ancestry: 'Fleshwarp',
         heritage: 'Ifrit',
@@ -345,12 +345,12 @@ test('Arsene ability boosts retain every Pathbuilder choice', () => {
     { buildId: '1596127' }
   );
 
-  assert.equal(arsene.identity.keyAbility, 'int');
+  assert.equal(resolvedBuild.identity.keyAbility, 'int');
   assert.deepEqual(
     Object.fromEntries(
       ['levelled', 'ancestry', 'background'].map((origin) => [
         origin,
-        arsene.abilityBoosts.filter((boost) => boost.origin === origin).map((boost) => boost.ability),
+        resolvedBuild.abilityBoosts.filter((boost) => boost.origin === origin).map((boost) => boost.ability),
       ])
     ),
     {
@@ -360,7 +360,7 @@ test('Arsene ability boosts retain every Pathbuilder choice', () => {
     }
   );
   assert.deepEqual(
-    arsene.abilityBoosts.map(({ level }) => level),
+    resolvedBuild.abilityBoosts.map(({ level }) => level),
     [1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 7],
     'resolved boosts remain ordered by level'
   );
