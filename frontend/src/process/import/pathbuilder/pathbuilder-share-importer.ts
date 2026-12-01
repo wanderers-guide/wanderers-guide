@@ -2731,9 +2731,15 @@ async function resolveSelections(
   /**
    * Nudge a skill's native proficiency without editing shared content. `T` raises
    * the base to trained; `-1` records a proficiency decrease so a later legacy
-   * grant can be replaced (WG's `adjValue` otherwise only raises ranks).
+   * grant can be replaced (WG's `adjValue` otherwise only raises ranks). `level`
+   * pins the grant to the level it was earned so later increases stack correctly.
    */
-  const applySkillTrainingOverride = (skill: string, delta: 1 | -1, source: string) => {
+  const applySkillTrainingOverride = (
+    skill: string,
+    delta: 1 | -1,
+    source: string,
+    level?: number
+  ) => {
     character.custom_operations = [
       ...(character.custom_operations ?? []),
       {
@@ -2743,6 +2749,7 @@ async function resolveSelections(
           variable: `SKILL_${labelToVariable(skill)}`,
           value: { value: delta === 1 ? 'T' : '-1' },
         },
+        ...(level === undefined ? {} : { level }),
       },
     ];
     character.options = { ...(character.options ?? {}), custom_operations: true };
@@ -2989,6 +2996,13 @@ async function resolveSelections(
             optionSets.filter((set) =>
               set.some((option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(name))
             ).length;
+          // Break compatibility ties by name so the result does not depend on
+          // the insertion order of Pathbuilder's selection maps.
+          const compareSkillCandidates = (left: { name: string }, right: { name: string }): number => {
+            const byCompatibility = compatibilityCount(left.name) - compatibilityCount(right.name);
+            if (byCompatibility !== 0) return byCompatibility;
+            return labelToVariable(left.name).localeCompare(labelToVariable(right.name));
+          };
           const available = candidates.filter((candidate) => {
             const key = `${selectionLevel}:${labelToVariable(candidate.name)}`;
             const used = skillConsumed.get(key) ?? 0;
@@ -3000,21 +3014,21 @@ async function resolveSelections(
           });
           // Narrow selectors must claim their restricted skills before broad selectors
           // consume them. The broad selector has more compatible option sets, so sort
-          // the fewest-compatible skills first.
-          available.sort(
-            (left, right) => compatibilityCount(left.name) - compatibilityCount(right.name)
-          );
+          // the fewest-compatible skills first; ties break deterministically.
+          available.sort(compareSkillCandidates);
           if (available[0]) {
             requestedSelections = [available[0]];
           } else {
             // A rebuilt operation tree can surface the same level's increase more
             // than once. Reuse a legal source skill rather than leaving a selector
             // unresolved; proficiency caps still prevent an illegal extra rank.
-            const legal = candidates.filter((candidate) =>
-              options.some(
-                (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+            const legal = candidates
+              .filter((candidate) =>
+                options.some(
+                  (option) => labelToVariable(option.name ?? option.title ?? '') === labelToVariable(candidate.name)
+                )
               )
-            );
+              .sort(compareSkillCandidates);
             requestedSelections = legal[0] ? [legal[0]] : [];
           }
         }
@@ -3278,7 +3292,7 @@ async function resolveSelections(
       remainingTrainedSkills.set(key, used - 1);
       continue;
     }
-    applySkillTrainingOverride(trained.skill, 1, 'Trained skill');
+    applySkillTrainingOverride(trained.skill, 1, 'Trained skill', trained.level);
   }
 
   const featBlocks = content.abilityBlocks.filter((block) => block.type === 'feat');
@@ -3310,7 +3324,8 @@ async function resolveSelections(
       applySkillTrainingOverride(
         fixed,
         -1,
-        `${feat.name} (remastered skill replacement)`
+        `${feat.name} (remastered skill replacement)`,
+        feat.level
       );
     }
   }
