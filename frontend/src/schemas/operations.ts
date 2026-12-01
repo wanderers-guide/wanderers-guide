@@ -164,6 +164,12 @@ export const OperationAdjValueSchema = z.object({
   id: z.string(),
   type: z.literal('adjValue'),
   data: z.object({ variable: z.string(), value: ExtendedVariableValueSchema }),
+  /**
+   * Optional level at which a character-scoped operation is earned. Skill
+   * training grants need this so a level-3 grant is ordered before later
+   * increases instead of being replayed at the character's final level.
+   */
+  level: z.number().int().min(1).optional(),
 });
 export type OperationAdjValue = z.infer<typeof OperationAdjValueSchema>;
 
