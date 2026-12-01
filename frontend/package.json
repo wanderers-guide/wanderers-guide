@@ -34,7 +34,8 @@
     "test:pathbuilder-base-weapon": "node scripts/pathbuilder-base-weapon.test.mjs",
     "test:pathbuilder-import": "node --import=tsx --test scripts/pathbuilder-aliases.test.mjs scripts/pathbuilder-import-matrix.test.mjs scripts/pathbuilder-export-identity.test.mjs scripts/pathbuilder-share-import.test.mjs scripts/pathbuilder-native-import.test.mjs scripts/pathbuilder-base-weapon.test.mjs scripts/pathbuilder-real-import.test.mjs",
     "test:pathbuilder-stress": "node --import=tsx --test scripts/pathbuilder-stress.test.mjs",
-    "test:pathbuilder-generated": "node --import=tsx --test scripts/pathbuilder-generated-builds.test.mjs"
+    "test:pathbuilder-generated": "node --import=tsx --test scripts/pathbuilder-generated-builds.test.mjs",
+    "test:pathbuilder-extreme": "node --import=tsx --test scripts/pathbuilder-extreme.test.mjs"
   },
   "dependencies": {
     "@mantine/carousel": "^9.0.0",
