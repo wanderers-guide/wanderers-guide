@@ -328,6 +328,10 @@ export function prepare(repository, proposalPath) {
   const mineRequirement = originalRequirements[mineUpgrade];
   assert.deepEqual(mineRequirement, {check:'mine-mod-rules.sql',order:'before-functions'});
   delete originalRequirements[mineUpgrade];
+  const pathbuilderUpgrade = '20261007000000_pathbuilder_import.sql';
+  const pathbuilderRequirement = originalRequirements[pathbuilderUpgrade];
+  assert.deepEqual(pathbuilderRequirement, {check:'pathbuilder-import.sql',order:'before-functions'});
+  delete originalRequirements[pathbuilderUpgrade];
   for (const [migration, original] of Object.entries(originalCheckPaths)) {
     assert(
       [
@@ -342,7 +346,7 @@ export function prepare(repository, proposalPath) {
   assert.equal(
     sha256(JSON.stringify(originalRequirements, null, 2) + "\n"),
     ORIGINALS["supabase/release/requirements.json"],
-    "Only the three checked registration paths may differ",
+    "Only the checked registration paths may differ",
   );
   originalRequirements[rustUpgrade] = rustRequirement;
   originalRequirements[mineUpgrade] = mineRequirement;
@@ -354,6 +358,7 @@ export function prepare(repository, proposalPath) {
   originalRequirements[sharedSkillChoices]=sharedSkillChoiceRequirement;
   originalRequirements[snapshotCounts]=snapshotCountsRequirement;
   originalRequirements[championDomain] = championRequirement;
+  originalRequirements[pathbuilderUpgrade] = pathbuilderRequirement;
   let suppliedRows;
   if (proposalPath) {
     const proposalBytes = fs.readFileSync(proposalPath);
@@ -424,10 +429,10 @@ export function prepare(repository, proposalPath) {
     requirements[migration].check = check;
     return { migration, before, after: requirements[migration] };
   });
-  assert.equal(Object.keys(requirements).length, 118);
+  assert.equal(Object.keys(requirements).length, 119);
   assert.equal(
     new Set(Object.values(requirements).map((entry) => entry.check)).size,
-    75,
+    76,
   );
   if (!proposalPath) {
     assert.equal(
