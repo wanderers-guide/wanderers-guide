@@ -83,8 +83,19 @@ import {
   prevProficiencyType,
 } from '@variables/variable-utils';
 import * as JsSearch from 'js-search';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
+import { atomWithStorage } from 'jotai/utils';
+import { FeatActiveFilterStrip, FeatFilterToolbarControls } from './FeatFilterControls';
+import {
+  countSecondaryFeatFilters,
+  DEFAULT_SECONDARY_FEAT_FILTERS,
+  extractFeatFilterFacets,
+  FeatFilterFacets,
+  FeatFilterState,
+  matchesFeatFilters,
+  SecondaryFeatFilterState,
+} from './filters';
 import {
   AbilityBlock,
   AbilityBlockType,
@@ -115,6 +126,9 @@ import {
 
 /** Picker-only kinds can share a content table without sharing its living-entity schema. */
 export type SelectContentType = ContentType | 'hazard';
+
+/** Persists the user's one-click "Prereqs met" toggle across feat selections. */
+const featFilterPrereqsOnlyAtom = atomWithStorage<boolean>('wg-feat-filter-prereqs-met', false);
 
 function hasRankedSpellOptions(type: SelectContentType, options: Record<string, any>[] | undefined): boolean {
   return (
@@ -392,6 +406,7 @@ export default function SelectContentModal({
   };
 }>) {
   const theme = useMantineTheme();
+  const character = useAtomValue(characterState);
   const creatureDrawer = useAtomValue(creatureDrawerState);
   const contentDrawer = useAtomValue(drawerState);
   const creaturePreviewAbove =
@@ -412,9 +427,42 @@ export default function SelectContentModal({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchQueryDebounced] = useDebouncedValue(searchQuery, 200);
-  // const [_advancedSearch, setAdvancedSearch] = useAtom(advancedSearchData);
-
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+
+  const isFeatPicker = innerProps.options?.abilityBlockType === 'feat';
+  const canFilterByPrereqs =
+    isFeatPicker && Boolean(character) && getVariable('CHARACTER', 'PAGE_CONTEXT')?.value === 'CHARACTER-BUILDER';
+  const [onlyPrereqsMet, setOnlyPrereqsMet] = useAtom(featFilterPrereqsOnlyAtom);
+  const [secondaryFeatFilters, setSecondaryFeatFilters] = useState<SecondaryFeatFilterState>(
+    DEFAULT_SECONDARY_FEAT_FILTERS
+  );
+  const [featFacets, setFeatFacets] = useState<FeatFilterFacets>({ levels: [], traitIds: [] });
+
+  const featFilters = useMemo<FeatFilterState>(
+    () => ({
+      onlyPrereqsMet: canFilterByPrereqs ? onlyPrereqsMet : false,
+      actions: secondaryFeatFilters.actions,
+      levels: secondaryFeatFilters.levels,
+      traitIds: secondaryFeatFilters.traitIds,
+    }),
+    [canFilterByPrereqs, onlyPrereqsMet, secondaryFeatFilters]
+  );
+
+  const hasActiveSecondaryFilters = countSecondaryFeatFilters(secondaryFeatFilters) > 0;
+
+  const handleFeatFacetsChange = useCallback((next: FeatFilterFacets) => {
+    setFeatFacets((prev) => {
+      if (
+        prev.levels.length === next.levels.length &&
+        prev.traitIds.length === next.traitIds.length &&
+        prev.levels.every((value, idx) => value === next.levels[idx]) &&
+        prev.traitIds.every((value, idx) => value === next.traitIds[idx])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
 
   const getMergedFilterFn = () => {
     const newFilterFn = (option: Record<string, any>) => {
@@ -427,12 +475,12 @@ export default function SelectContentModal({
 
   const getSelectionContents = (selectionOptions: React.ReactNode) => {
     return (
-      <Stack gap={10}>
-        <Group wrap='nowrap'>
+      <Stack gap={8}>
+        <Group wrap='nowrap' gap={6}>
           <FocusTrap active={!hazardPreviewAbove}>
             <TextInput
               data-autofocus
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
               leftSection={<IconSearch size='0.9rem' />}
               placeholder={`Search ${pluralize(typeName.toLowerCase())}`}
               value={searchQuery}
@@ -460,6 +508,15 @@ export default function SelectContentModal({
               }}
             />
           </FocusTrap>
+          {isFeatPicker && (
+            <FeatFilterToolbarControls
+              filters={featFilters}
+              facets={featFacets}
+              canFilterByPrereqs={canFilterByPrereqs}
+              onTogglePrereqsMet={() => setOnlyPrereqsMet((prev) => !prev)}
+              onChangeSecondary={setSecondaryFeatFilters}
+            />
+          )}
           {innerProps.options?.advancedPresetFilters && (
             <>
               <ActionIcon
@@ -493,6 +550,13 @@ export default function SelectContentModal({
             </>
           )}
         </Group>
+
+        {isFeatPicker && (
+          <FeatActiveFilterStrip
+            filters={secondaryFeatFilters}
+            onChangeSecondary={setSecondaryFeatFilters}
+          />
+        )}
 
         {selectionOptions}
       </Stack>
@@ -640,6 +704,9 @@ export default function SelectContentModal({
                         : undefined
                     }
                     filterFn={getMergedFilterFn()}
+                    featFilters={featFilters}
+                    onFeatFacetsChange={handleFeatFacetsChange}
+                    listHeight={hasActiveSecondaryFilters ? 336 : undefined}
                     includeOptions={innerProps.options?.includeOptions}
                     showButton={innerProps.options?.showButton}
                     limitSelectedOptions={true}
@@ -676,6 +743,9 @@ export default function SelectContentModal({
                         getAllArchetypeTraitVariables('CHARACTER').map((v) => v.value)
                       ) && option.level <= classFeatSourceLevel
                     }
+                    featFilters={featFilters}
+                    onFeatFacetsChange={handleFeatFacetsChange}
+                    listHeight={hasActiveSecondaryFilters ? 336 : undefined}
                     includeOptions={innerProps.options?.includeOptions}
                     showButton={innerProps.options?.showButton}
                     limitSelectedOptions={true}
@@ -709,6 +779,9 @@ export default function SelectContentModal({
                     filterFn={(option) =>
                       hasTraitType('DEDICATION', option.traits) && option.level <= classFeatSourceLevel
                     }
+                    featFilters={featFilters}
+                    onFeatFacetsChange={handleFeatFacetsChange}
+                    listHeight={hasActiveSecondaryFilters ? 336 : undefined}
                     includeOptions={innerProps.options?.includeOptions}
                     showButton={innerProps.options?.showButton}
                     limitSelectedOptions={true}
@@ -808,6 +881,9 @@ export default function SelectContentModal({
                     : undefined
                 }
                 filterFn={getMergedFilterFn()}
+                featFilters={isFeatPicker ? featFilters : undefined}
+                onFeatFacetsChange={isFeatPicker ? handleFeatFacetsChange : undefined}
+                listHeight={isFeatPicker && hasActiveSecondaryFilters ? 336 : undefined}
                 includeOptions={innerProps.options?.includeOptions}
                 showButton={innerProps.options?.showButton}
                 limitSelectedOptions={!!innerProps.options?.overrideOptions}
@@ -832,6 +908,9 @@ function SelectionOptions(props: {
   selectedOptionUUID?: string;
   overrideOptions?: Record<string, any>[];
   filterFn?: (option: Record<string, any>) => boolean;
+  featFilters?: FeatFilterState;
+  onFeatFacetsChange?: (facets: FeatFilterFacets) => void;
+  listHeight?: number;
   advancedPresetFilters?: Partial<FiltersParams>;
   includeOptions?: boolean;
   showButton?: boolean;
@@ -898,6 +977,25 @@ function SelectionOptions(props: {
     options = options.filter((option) => !languageIds.includes(option.id));
   }
 
+  // Report available levels and traits from the eligible slot options before user filters
+  // so the filter popover always reflects every choice present in the current slot/tab.
+  const { onFeatFacetsChange } = props;
+  const eligibleFacets = useMemo(
+    () => (onFeatFacetsChange ? extractFeatFilterFacets(options) : null),
+    [options, onFeatFacetsChange]
+  );
+
+  useEffect(() => {
+    if (onFeatFacetsChange && eligibleFacets) {
+      onFeatFacetsChange(eligibleFacets);
+    }
+  }, [onFeatFacetsChange, eligibleFacets]);
+
+  const totalBeforeFeatFilters = options.length;
+  if (props.featFilters) {
+    options = options.filter((option) => matchesFeatFilters(option, props.featFilters!));
+  }
+
   // Build from this render's eligible options. An effect leaves an already typed
   // query empty when content arrives, and an accumulating index retains removed choices.
   const filteredOptions = useMemo(() => {
@@ -955,6 +1053,15 @@ function SelectionOptions(props: {
     return (a.name ?? '').localeCompare(b.name ?? '');
   });
 
+  const featFilterActive = Boolean(
+    props.featFilters &&
+      (props.featFilters.onlyPrereqsMet || countSecondaryFeatFilters(props.featFilters) > 0)
+  );
+  const footerSummary = useMemo(() => {
+    if (!featFilterActive || totalBeforeFeatFilters === 0) return undefined;
+    return `${filteredOptions.length} of ${totalBeforeFeatFilters}`;
+  }, [featFilterActive, totalBeforeFeatFilters, filteredOptions.length]);
+
   return (
     <SelectionOptionsInner
       options={filteredOptions}
@@ -968,6 +1075,9 @@ function SelectionOptions(props: {
       showButton={props.showButton}
       includeOptions={props.includeOptions}
       creaturePreviewZIndex={props.creaturePreviewZIndex}
+      h={props.listHeight}
+      footerSummary={footerSummary}
+      hasActiveFilters={featFilterActive}
     />
   );
 }
@@ -987,6 +1097,8 @@ export function SelectionOptionsInner(props: {
   onDelete?: (id: number) => void;
   onCopy?: (id: number) => void;
   h?: number;
+  footerSummary?: string;
+  hasActiveFilters?: boolean;
 }) {
   const NUM_PER_PAGE = 20;
   const [activePage, setPage] = useState(1);
@@ -1002,11 +1114,16 @@ export function SelectionOptionsInner(props: {
   const typeName = toLabel(props.abilityBlockType || props.type);
   if (!props.isLoading && props.options.length === 0) {
     return (
-      <Box pt='lg'>
+      <Stack align='center' gap={4} pt='lg'>
         <Text fz='md' c='dimmed' ta='center' fs='italic'>
           No {pluralize(typeName.toLowerCase())} found!
         </Text>
-      </Box>
+        {props.hasActiveFilters && (
+          <Text fz='xs' c='dimmed' ta='center'>
+            Try adjusting or clearing your active filters.
+          </Text>
+        )}
+      </Stack>
     );
   }
 
@@ -1040,17 +1157,34 @@ export function SelectionOptionsInner(props: {
           />
         )}
       </ScrollArea>
-      <Center>
-        <Pagination
-          size='sm'
-          total={Math.ceil(props.options.length / NUM_PER_PAGE)}
-          value={activePage}
-          onChange={(value) => {
-            setPage(value);
-            scrollToTop();
-          }}
-        />
-      </Center>
+      {props.footerSummary ? (
+        <Group justify='space-between' align='center' wrap='wrap' gap='xs' pt={4}>
+          <Text fz='xs' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {props.footerSummary}
+          </Text>
+          <Pagination
+            size='sm'
+            total={Math.ceil(props.options.length / NUM_PER_PAGE)}
+            value={activePage}
+            onChange={(value) => {
+              setPage(value);
+              scrollToTop();
+            }}
+          />
+        </Group>
+      ) : (
+        <Center>
+          <Pagination
+            size='sm'
+            total={Math.ceil(props.options.length / NUM_PER_PAGE)}
+            value={activePage}
+            onChange={(value) => {
+              setPage(value);
+              scrollToTop();
+            }}
+          />
+        </Center>
+      )}
     </>
   );
 }
