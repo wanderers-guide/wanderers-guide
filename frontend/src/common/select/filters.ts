@@ -1,77 +1,171 @@
-import { AbilityBlock } from '@schemas/content';
+import { ActionCost } from '@schemas/content';
 import { meetsPrerequisites } from '@variables/prereq-detection';
 
-// export interface FilterOption {
-//   title: string;
-//   type: 'MULTI-SELECT' | 'SELECT' | 'TRAITS-SELECT' | 'TEXT-INPUT' | 'NUMBER-INPUT' | 'CHECKBOX';
-//   key: string;
-//   options?: string[] | { label: string; value: string }[];
-//   default?: string[];
-//   isActionOption?: boolean;
-//   filterFn?: (option: Record<string, any>) => boolean;
-// }
+/**
+ * Filter keys for feat action costs. Compound action costs (such as
+ * `ONE-TO-TWO-ACTIONS` or `REACTION-OR-ONE-ACTION`) match each constituent key.
+ */
+export type FeatActionFilterKey =
+  | 'ONE-ACTION'
+  | 'TWO-ACTIONS'
+  | 'THREE-ACTIONS'
+  | 'FREE-ACTION'
+  | 'REACTION'
+  | 'PASSIVE';
 
-// export interface FilterOptions {
-//   options: FilterOption[];
-// }
+/**
+ * Active filter state for feat selection modals.
+ */
+export type FeatFilterState = {
+  onlyPrereqsMet: boolean;
+  actions: FeatActionFilterKey[];
+  levels: number[];
+  traitIds: number[];
+};
 
-// export interface SelectedFilter {
-//   filter: FilterOption;
-//   value: any;
-// }
+/**
+ * Secondary (popover) filter state that resets each time a feat modal opens.
+ */
+export type SecondaryFeatFilterState = Omit<FeatFilterState, 'onlyPrereqsMet'>;
 
-// export const defaultFeatOptions: FilterOption[] = [
-//   {
-//     title: 'Action',
-//     type: 'MULTI-SELECT',
-//     key: 'actions',
-//     isActionOption: true,
-//     options: [
-//       { label: 'One Action', value: 'ONE-ACTION' },
-//       { label: 'Two Actions', value: 'TWO-ACTIONS' },
-//       { label: 'Three Actions', value: 'THREE-ACTIONS' },
-//       { label: 'Free Action', value: 'FREE-ACTION' },
-//       { label: 'Reaction', value: 'REACTION' },
-//       { label: 'One to Two Actions', value: 'ONE-TO-TWO-ACTIONS' },
-//       { label: 'One to Three Actions', value: 'ONE-TO-THREE-ACTIONS' },
-//       { label: 'Two to Three Actions', value: 'TWO-TO-THREE-ACTIONS' },
-//     ],
-//   },
-//   {
-//     title: 'Level',
-//     type: 'MULTI-SELECT',
-//     key: 'level',
-//     options: [
-//       { label: '1st', value: '1' },
-//       { label: '2nd', value: '2' },
-//       { label: '3rd', value: '3' },
-//       { label: '4th', value: '4' },
-//       { label: '5th', value: '5' },
-//       { label: '6th', value: '6' },
-//       { label: '7th', value: '7' },
-//       { label: '8th', value: '8' },
-//       { label: '9th', value: '9' },
-//       { label: '10th', value: '10' },
-//       { label: '11th', value: '11' },
-//       { label: '12th', value: '12' },
-//       { label: '13th', value: '13' },
-//       { label: '14th', value: '14' },
-//       { label: '15th', value: '15' },
-//       { label: '16th', value: '16' },
-//       { label: '17th', value: '17' },
-//       { label: '18th', value: '18' },
-//       { label: '19th', value: '19' },
-//       { label: '20th', value: '20' },
-//     ],
-//   },
-// ];
+/**
+ * Facet values present in the current feat slot's eligible options.
+ */
+export type FeatFilterFacets = {
+  levels: number[];
+  traitIds: number[];
+};
 
-// export const prereqFilterOption: FilterOption = {
-//   title: 'Only prereqs met',
-//   type: 'CHECKBOX',
-//   key: 'prereq',
-//   filterFn: (option: Record<string, any>) => {
-//     const prereqMet = meetsPrerequisites('CHARACTER', (option as AbilityBlock).prerequisites);
-//     return prereqMet.result !== 'NOT';
-//   },
-// };
+/**
+ * Ordered action cost chips shown in the feat filter popover.
+ */
+export const FEAT_ACTION_FILTER_OPTIONS: ReadonlyArray<{
+  key: FeatActionFilterKey;
+  shortLabel: string;
+  label: string;
+  actionCost?: ActionCost;
+}> = [
+  { key: 'ONE-ACTION', shortLabel: '1A', label: 'One Action', actionCost: 'ONE-ACTION' },
+  { key: 'TWO-ACTIONS', shortLabel: '2A', label: 'Two Actions', actionCost: 'TWO-ACTIONS' },
+  { key: 'THREE-ACTIONS', shortLabel: '3A', label: 'Three Actions', actionCost: 'THREE-ACTIONS' },
+  { key: 'FREE-ACTION', shortLabel: 'Free', label: 'Free Action', actionCost: 'FREE-ACTION' },
+  { key: 'REACTION', shortLabel: 'Reaction', label: 'Reaction', actionCost: 'REACTION' },
+  { key: 'PASSIVE', shortLabel: 'Passive', label: 'Passive (no action cost)' },
+];
+
+export const DEFAULT_SECONDARY_FEAT_FILTERS: SecondaryFeatFilterState = {
+  actions: [],
+  levels: [],
+  traitIds: [],
+};
+
+const ACTION_MATCH_MAP: Record<Exclude<FeatActionFilterKey, 'PASSIVE'>, ReadonlyArray<ActionCost>> = {
+  'ONE-ACTION': ['ONE-ACTION', 'ONE-TO-TWO-ACTIONS', 'ONE-TO-THREE-ACTIONS', 'REACTION-OR-ONE-ACTION'],
+  'TWO-ACTIONS': ['TWO-ACTIONS', 'ONE-TO-TWO-ACTIONS', 'ONE-TO-THREE-ACTIONS', 'TWO-TO-THREE-ACTIONS'],
+  'THREE-ACTIONS': ['THREE-ACTIONS', 'ONE-TO-THREE-ACTIONS', 'TWO-TO-THREE-ACTIONS'],
+  'FREE-ACTION': ['FREE-ACTION'],
+  REACTION: ['REACTION', 'REACTION-OR-ONE-ACTION'],
+};
+
+/**
+ * Returns true when a feat's action cost matches at least one selected action filter key.
+ */
+export function matchesFeatActionFilter(
+  actionCost: ActionCost | null | undefined,
+  selectedActions: ReadonlyArray<FeatActionFilterKey>
+): boolean {
+  if (selectedActions.length === 0) return true;
+  if (!actionCost) {
+    return selectedActions.includes('PASSIVE');
+  }
+  return selectedActions.some((key) => {
+    if (key === 'PASSIVE') return false;
+    return ACTION_MATCH_MAP[key].includes(actionCost);
+  });
+}
+
+/**
+ * Returns true when the active character is not known to fail the feat's prerequisites.
+ * Feats with no prerequisites or with `FULLY`, `PARTIALLY`, or `UNKNOWN` results stay visible
+ * so ambiguous rules text is never silently hidden.
+ */
+export function matchesFeatPrereqFilter(prerequisites: string[] | null | undefined): boolean {
+  if (!prerequisites || prerequisites.length === 0) return true;
+  return meetsPrerequisites('CHARACTER', prerequisites).result !== 'NOT';
+}
+
+/**
+ * Returns true when a feat option satisfies all active secondary filters (action, level, traits).
+ */
+export function matchesSecondaryFeatFilters(
+  option: Record<string, any>,
+  filters: SecondaryFeatFilterState
+): boolean {
+  if (!matchesFeatActionFilter(option.actions as ActionCost | null | undefined, filters.actions)) {
+    return false;
+  }
+
+  if (filters.levels.length > 0) {
+    const level = typeof option.level === 'number' ? option.level : null;
+    if (level === null || !filters.levels.includes(level)) {
+      return false;
+    }
+  }
+
+  if (filters.traitIds.length > 0) {
+    const optionTraits: number[] = Array.isArray(option.traits) ? option.traits : [];
+    const hasAllSelectedTraits = filters.traitIds.every((traitId) => optionTraits.includes(traitId));
+    if (!hasAllSelectedTraits) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Returns true when a feat option satisfies both prerequisite and secondary filters.
+ */
+export function matchesFeatFilters(option: Record<string, any>, filters: FeatFilterState): boolean {
+  if (filters.onlyPrereqsMet && !matchesFeatPrereqFilter(option.prerequisites as string[] | null | undefined)) {
+    return false;
+  }
+  return matchesSecondaryFeatFilters(option, filters);
+}
+
+/**
+ * Counts how many secondary filter categories (Action, Level, Traits) are currently active.
+ */
+export function countSecondaryFeatFilters(filters: SecondaryFeatFilterState): number {
+  let count = 0;
+  if (filters.actions.length > 0) count += 1;
+  if (filters.levels.length > 0) count += 1;
+  if (filters.traitIds.length > 0) count += 1;
+  return count;
+}
+
+/**
+ * Extracts sorted unique levels and trait IDs present across a slot's eligible feat options.
+ */
+export function extractFeatFilterFacets(options: ReadonlyArray<Record<string, any>>): FeatFilterFacets {
+  const levelSet = new Set<number>();
+  const traitSet = new Set<number>();
+
+  for (const option of options) {
+    if (typeof option.level === 'number') {
+      levelSet.add(option.level);
+    }
+    if (Array.isArray(option.traits)) {
+      for (const traitId of option.traits) {
+        if (typeof traitId === 'number') {
+          traitSet.add(traitId);
+        }
+      }
+    }
+  }
+
+  return {
+    levels: Array.from(levelSet).sort((a, b) => a - b),
+    traitIds: Array.from(traitSet).sort((a, b) => a - b),
+  };
+}
