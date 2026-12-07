@@ -56,6 +56,7 @@ class RenderHost {
 globalThis.__selectionHooks = {
   useRef: (value) => host.ref(value),
   useMemo: (callback, deps) => host.memo(callback, deps),
+  useCallback: (callback, deps) => host.memo(() => callback, deps),
   useEffect: (callback, deps) => host.effect(callback, deps),
   useState: (value) => host.state(value),
   useQuietRetry: (enabled, retry) => {
@@ -170,7 +171,7 @@ await build({
         }));
         b.onLoad({ filter: /.*/, namespace: 'boundary' }, (args) => {
           if (args.path === 'react')
-            return { contents: 'export const {useRef,useMemo,useEffect,useState}=globalThis.__selectionHooks;' };
+            return { contents: 'export const {useRef,useMemo,useCallback,useEffect,useState}=globalThis.__selectionHooks;' };
           if (args.path === '@tanstack/react-query')
             return { contents: 'export const {useQuery}=globalThis.__selectionHooks;' };
           if (args.path === 'react/jsx-runtime')
