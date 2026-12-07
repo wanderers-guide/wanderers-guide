@@ -991,7 +991,6 @@ function SelectionOptions(props: {
     }
   }, [onFeatFacetsChange, eligibleFacets]);
 
-  const totalBeforeFeatFilters = options.length;
   if (props.featFilters) {
     options = options.filter((option) => matchesFeatFilters(option, props.featFilters!));
   }
@@ -1057,10 +1056,6 @@ function SelectionOptions(props: {
     props.featFilters &&
       (props.featFilters.onlyPrereqsMet || countSecondaryFeatFilters(props.featFilters) > 0)
   );
-  const footerSummary = useMemo(() => {
-    if (!featFilterActive || totalBeforeFeatFilters === 0) return undefined;
-    return `${filteredOptions.length} of ${totalBeforeFeatFilters}`;
-  }, [featFilterActive, totalBeforeFeatFilters, filteredOptions.length]);
 
   return (
     <SelectionOptionsInner
@@ -1076,7 +1071,6 @@ function SelectionOptions(props: {
       includeOptions={props.includeOptions}
       creaturePreviewZIndex={props.creaturePreviewZIndex}
       h={props.listHeight}
-      footerSummary={footerSummary}
       hasActiveFilters={featFilterActive}
     />
   );
@@ -1097,7 +1091,6 @@ export function SelectionOptionsInner(props: {
   onDelete?: (id: number) => void;
   onCopy?: (id: number) => void;
   h?: number;
-  footerSummary?: string;
   hasActiveFilters?: boolean;
 }) {
   const NUM_PER_PAGE = 20;
@@ -1157,34 +1150,17 @@ export function SelectionOptionsInner(props: {
           />
         )}
       </ScrollArea>
-      {props.footerSummary ? (
-        <Group justify='space-between' align='center' wrap='wrap' gap='xs' pt={4}>
-          <Text fz='xs' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {props.footerSummary}
-          </Text>
-          <Pagination
-            size='sm'
-            total={Math.ceil(props.options.length / NUM_PER_PAGE)}
-            value={activePage}
-            onChange={(value) => {
-              setPage(value);
-              scrollToTop();
-            }}
-          />
-        </Group>
-      ) : (
-        <Center>
-          <Pagination
-            size='sm'
-            total={Math.ceil(props.options.length / NUM_PER_PAGE)}
-            value={activePage}
-            onChange={(value) => {
-              setPage(value);
-              scrollToTop();
-            }}
-          />
-        </Center>
-      )}
+      <Center>
+        <Pagination
+          size='sm'
+          total={Math.ceil(props.options.length / NUM_PER_PAGE)}
+          value={activePage}
+          onChange={(value) => {
+            setPage(value);
+            scrollToTop();
+          }}
+        />
+      </Center>
     </>
   );
 }
