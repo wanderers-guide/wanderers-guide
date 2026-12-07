@@ -15,15 +15,20 @@ Cloudflare **Dynamic Workers** (exposed via the **Worker Loader API**, `env.LOAD
 
 ## Potential Use Cases in Wanderer's Guide
 
-1. **Complex Homebrew Logic & Hooks**
+The broader vision is to make Wanderer's Guide **deeply configurable and extensible on a whim**—letting users, GMs, and community authors plug into core platform functionality rather than waiting for first-party support:
+
+1. **On-Demand Variant Rules & System Overrides**
+   - Support house rules, alternate rule systems, and official/community variant rules (e.g., Free Archetype twists, Proficiency Without Level, Dual Class, Gradual Ability Boosts, stamina/mythic variants, or custom third-party systems) by enabling a plugin on a character or campaign on a whim.
+   - Override or hook into progression, prerequisites, resource pools, and derived rules without bloating core platform settings.
+2. **Custom VTT Support, Importers & Exporters**
+   - Community-maintained adapters for any VTT or external tool (Foundry VTT, Roll20, Fantasy Grounds, Owlbear Rodeo, Talespire, Pathbuilder/Hero Lab JSON, custom PDF/Markdown sheets) — both importing into and exporting out of Wanderer's Guide.
+   - Live sync / webhook bridges to VTTs, Discord bots, or external campaign trackers under explicit user-approved egress permissions.
+3. **Platform-Wide Automation & Workflow Hooks**
+   - Plugins that hook into core platform lifecycle events (character creation, level-up, rest, item equip, encounter start/turn, roll resolution, campaign updates) to automate repetitive table work or reshape how the platform behaves for a given group.
+   - GM-authored campaign scripts (custom loot/shop generators, downtime resolvers, session recaps, party-wide buffs/conditions).
+4. **Complex Homebrew Logic**
    - Edge-case feat, spell, item, or class mechanics that outgrow declarative JSON/operation builders.
-   - Server-side validation or custom derived actions triggered during character workflows.
-2. **VTT & Third-Party Integrations**
-   - Custom exporters/importers (Foundry VTT, Roll20, custom campaign JSON formats).
-   - Discord / webhook notifications on character level-up, rest, encounter changes, or rolls under explicit user-approved egress permissions.
-3. **Table & Campaign Automations**
-   - GM-authored campaign scripts (custom loot tables, downtime resolvers, session summaries) scoped to a single campaign.
-4. **Optional AI "Code Mode" Orchestration**
+5. **Optional AI "Code Mode" Orchestration**
    - Allowing an AI assistant to write a short, sandboxed TypeScript script against typed Wanderer's Guide RPC stubs (with `globalOutbound: null`) instead of chaining many sequential JSON tool calls.
 
 ## Sketch of the Architecture
