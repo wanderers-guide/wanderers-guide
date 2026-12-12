@@ -591,6 +591,8 @@ For a weapon `ADJ_VALUE` filter, `addToFamiliarity: true` also applies the chose
 
 Ancestry feat filters also admit the existing **All Ancestries** trait, while preserving level, required-trait, and feat-type constraints. Archetype skill feats belong in skill feat choices: ordinary class feat and Free Archetype choices exclude them. A filter that explicitly requests the Skill trait can still select them.
 
+For a skill feat choice, set `abilityBlockType` to `feat` and include `Skill` in `traits`. Actions can also have the Skill trait. The builder uses the declared type to show **Filters** beside the feat search field even when no choices qualify.
+
 ---
 
 ## Display and meta

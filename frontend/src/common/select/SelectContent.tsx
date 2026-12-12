@@ -2006,9 +2006,12 @@ export function FeatSelectionOption(props: {
   return (
     <BaseSelectionOption
       leftSection={
-        <Group wrap='nowrap' gap={5} pl={8}>
-          <Box>
-            <Text fz='sm'>{props.feat.name}</Text>
+        // Reserve space for the absolute Select button and optional menu on narrow rows.
+        <Group wrap='nowrap' gap={5} pl={8} pr={props.showButton === false ? 0 : props.includeOptions ? 120 : 90}>
+          <Box miw={0}>
+            <Text fz='sm' style={{ overflowWrap: 'anywhere' }}>
+              {props.feat.name}
+            </Text>
           </Box>
           <Box>
             <ActionSymbol cost={props.feat.actions} gap={5} />

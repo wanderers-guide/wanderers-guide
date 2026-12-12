@@ -649,6 +649,7 @@ export type OperationResult = {
     title?: string;
     description?: string;
     options: ObjectWithUUID[];
+    abilityBlockType?: z.infer<typeof AbilityBlockTypeSchema>;
     skillAdjustment?: z.infer<typeof ExtendedProficiencyTypeSchema>;
     aliases?: string[];
   };
@@ -767,6 +768,7 @@ export const OperationResultSchema: z.ZodType<OperationResult> = z.lazy(() =>
           title: z.string().optional(),
           description: z.string().optional(),
           options: z.array(ObjectWithUUIDSchema),
+          abilityBlockType: AbilityBlockTypeSchema.optional(),
           skillAdjustment: ExtendedProficiencyTypeSchema.optional(),
           aliases: SelectionResultAliasesSchema.optional(),
         })

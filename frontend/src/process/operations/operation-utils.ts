@@ -5,7 +5,16 @@ import {
   fetchTraitByName,
   getDefaultSources,
 } from '@content/content-store';
-import { AbilityBlock, ContentType, Item, Language, LivingEntity, Spell, Trait } from '@schemas/content';
+import {
+  AbilityBlock,
+  AbilityBlockType,
+  ContentType,
+  Item,
+  Language,
+  LivingEntity,
+  Spell,
+  Trait,
+} from '@schemas/content';
 import {
   Operation,
   OperationAddBonusToValue,
@@ -448,13 +457,28 @@ function resolveLevelFilterBound(id: StoreID, bound: number | string | null | un
   return value;
 }
 
+// War of Immortals playtest Skill Feat slots at levels 2 and 4 omitted the feat subtype.
+const PLAYTEST_SKILL_FEAT_SELECTIONS: ReadonlySet<string> = new Set([
+  '3e4e1518-0cb5-400a-b8cd-9bbb1740d647',
+  '23e8a394-f33a-48f5-b773-db9c00c6c2af',
+]);
+
+/** Use the same subtype for eligibility and the builder toolbar, even when the slot is empty. */
+export function getSelectionAbilityBlockType(
+  operationId: string,
+  filters: OperationSelectFiltersAbilityBlock
+): AbilityBlockType | undefined {
+  return filters.abilityBlockType ?? (PLAYTEST_SKILL_FEAT_SELECTIONS.has(operationId) ? 'feat' : undefined);
+}
+
 async function getAbilityBlockList(id: StoreID, operationUUID: string, filters: OperationSelectFiltersAbilityBlock) {
   let abilityBlocks = await fetchContentAll<AbilityBlock>('ability-block', getDefaultSources('PAGE'));
 
   abilityBlocks = abilityBlocks.filter((ab) => ab.type !== 'feat' || isAbilityBlockVisible(id, ab));
 
-  if (filters.abilityBlockType !== undefined) {
-    abilityBlocks = abilityBlocks.filter((ab) => ab.type === filters.abilityBlockType);
+  const abilityBlockType = getSelectionAbilityBlockType(operationUUID, filters);
+  if (abilityBlockType !== undefined) {
+    abilityBlocks = abilityBlocks.filter((ab) => ab.type === abilityBlockType);
   }
 
   if (filters.level.min !== undefined) {

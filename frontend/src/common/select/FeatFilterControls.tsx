@@ -38,7 +38,7 @@ type FeatFilterToolbarControlsProps = {
 };
 
 /**
- * Compact Filters ActionIcon with an active-count indicator that opens a popover
+ * Labeled Filters button with an active-count indicator that opens a popover
  * containing the "Only prereqs met" switch alongside Action Cost, Level, and Traits.
  */
 export function FeatFilterToolbarControls(props: FeatFilterToolbarControlsProps) {
@@ -123,26 +123,27 @@ export function FeatFilterToolbarControls(props: FeatFilterToolbarControlsProps)
         <Indicator
           label={totalActiveCount}
           size={15}
-          offset={2}
+          offset={8}
           disabled={totalActiveCount === 0}
           color={theme.primaryColor}
         >
-          <Tooltip label='Filter feats' openDelay={300} withArrow withinPortal disabled={popoverOpen}>
-            <ActionIcon
-              size={36}
-              radius='md'
-              variant={totalActiveCount > 0 || popoverOpen ? 'light' : 'subtle'}
-              color={totalActiveCount > 0 || popoverOpen ? theme.primaryColor : 'gray'}
-              aria-label='Filter feats'
-              onClick={() => setPopoverOpen((open) => !open)}
-              style={{
-                border: totalActiveCount > 0 || popoverOpen ? activeBorder : idleBorder,
-                backgroundColor: totalActiveCount > 0 || popoverOpen ? undefined : IMPRINT_BG_COLOR,
-              }}
-            >
-              <IconAdjustmentsHorizontal size='1.05rem' stroke={1.8} />
-            </ActionIcon>
-          </Tooltip>
+          <Button
+            size='sm'
+            px='xs'
+            radius='md'
+            variant={totalActiveCount > 0 || popoverOpen ? 'light' : 'subtle'}
+            color={totalActiveCount > 0 || popoverOpen ? theme.primaryColor : 'gray'}
+            leftSection={<IconAdjustmentsHorizontal size='1.05rem' stroke={1.8} />}
+            aria-label='Filter feats'
+            aria-expanded={popoverOpen}
+            onClick={() => setPopoverOpen((open) => !open)}
+            style={{
+              border: totalActiveCount > 0 || popoverOpen ? activeBorder : idleBorder,
+              backgroundColor: totalActiveCount > 0 || popoverOpen ? undefined : IMPRINT_BG_COLOR,
+            }}
+          >
+            Filters
+          </Button>
         </Indicator>
       </Popover.Target>
 
