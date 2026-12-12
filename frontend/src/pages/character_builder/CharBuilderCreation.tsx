@@ -2194,8 +2194,7 @@ function OperationResultSelector(props: {
           _source_level: props.level,
         })),
         overrideLabel: props.result?.selection?.title || 'Select an Option',
-        abilityBlockType:
-          (props.result?.selection?.options ?? []).length > 0 ? props.result?.selection?.options[0].type : undefined,
+        abilityBlockType: props.result?.selection?.abilityBlockType ?? props.result?.selection?.options[0]?.type,
         skillAdjustment: props.result?.selection?.skillAdjustment,
         // advancedPresetFilters: {
         //   type: props.result?.selection?.options[0]._content_type,

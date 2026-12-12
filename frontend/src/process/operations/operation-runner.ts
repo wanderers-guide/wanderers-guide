@@ -71,6 +71,7 @@ import {
   determineFilteredSelectionList,
   determinePredefinedSelectionList,
   extendOperations,
+  getSelectionAbilityBlockType,
   SpellSelectionOwner,
 } from './operation-utils';
 import { getDailySpellPreparationContext, snapshotSpellDatabase } from './database-spell-context';
@@ -575,6 +576,9 @@ async function runSelect(
       ...(savedIdentity?.aliases ? { aliases: savedIdentity.aliases } : {}),
       title: operation.data.title,
       description: operation.data.description,
+      ...(operation.data.modeType === 'FILTERED' && databaseFilter?.type === 'ABILITY_BLOCK'
+        ? { abilityBlockType: getSelectionAbilityBlockType(operation.id, databaseFilter) }
+        : {}),
       options: optionList,
       skillAdjustment,
     },

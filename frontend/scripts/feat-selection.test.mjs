@@ -87,6 +87,30 @@ test('ordinary and explicitly archetype-scoped skill selections retain Inspired 
   }
 });
 
+test('skill feat pickers keep their type with a Skill action first or no eligible feats', async () => {
+  // The playtest slots omit the subtype. Both actions and feats can have the Skill trait.
+  const slots = [19312, 30177, 25417];
+  const rows = await readContentRows([...slots, 19864, 19946].map((id) => ({ table: 'ability_block', id })));
+  const byId = new Map(rows.map(({ row }) => [row.id, row]));
+  const treatWounds = byId.get(19864);
+  const battleMedicine = byId.get(19946);
+  for (const id of slots) {
+    const [operation] = byId.get(id).operations;
+    const track = { path: String(id), node: { value: null, children: {} } };
+    for (const eligible of [[battleMedicine], []]) {
+      setContent([treatWounds, dwarfFeat, ...eligible]);
+      const [result] = await engine.runOperations('CHARACTER', track, [operation]);
+      const { selection } = engine.OperationResultSchema.parse(result);
+      assert.deepEqual(
+        selection.options.map((option) => option.id),
+        eligible.map((feat) => feat.id),
+        `Skill Feat ${id}`
+      );
+      assert.equal(selection.abilityBlockType, 'feat', `Skill Feat ${id}`);
+    }
+  }
+});
+
 test('non-feat archetype origin filters do not inherit the class-feat restriction', async () => {
   const action = { ...inspiredMemory, type: 'action' };
   setContent([action]);
