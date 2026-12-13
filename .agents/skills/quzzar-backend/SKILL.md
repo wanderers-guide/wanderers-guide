@@ -1,161 +1,84 @@
 ---
 name: quzzar-backend
-description: Quzzar's backend conventions covering the two runtimes, the single write path, enforcing invariants in Postgres, shared schemas across runtimes, orchestration, secrets, and observability. Use before writing or changing any server-side code, API route, database query, migration, or edge function.
+description: Build and verify services, APIs, database access, migrations, workers, edge functions, and model integrations. Use for backend contracts, authorization, secrets, observability, and deployment configuration.
 ---
 
-# quzzar-backend
+# Quzzar backend
 
-Backend conventions. Repo-wide rules (naming, file organization, error handling, formatting) live
-in `quzzar-workplace`. Read that too.
+Check the project's actual runtime, deployment, and data contracts. Identify consumers
+and trust boundaries before changing a service. Preserve the project's security and
+operational requirements.
 
-## When to use
+## Select the implementation
 
-- Writing or changing an API route, handler, edge function, or service function.
-- Touching the database: queries, schema, RLS policies, or migrations.
-- Adding auth, validation, a workflow, or an external integration.
-- Anything involving secrets or deploy configuration.
+Prefer Rust and Cargo for new services and reusable domain logic. Consult `rust-skills`
+for `unsafe` code, concurrency/performance tuning, or Rust code reviews. Keep host bindings
+thin when consumers share logic. Use TypeScript with Bun or Python with uv when their
+runtime or ecosystem fits. Follow the deployed host and existing toolchain. A change to a
+Deno edge function can stay in Deno.
 
-## First: read the repo's own context
+Prefer Supabase for managed Postgres, Auth, and Storage when appropriate. Introduce durable
+orchestration such as Temporal only for workflows that need it. Isolate independently
+operated workers and queues when a shared lifecycle would disrupt unrelated jobs.
 
-`CLAUDE.md` at the repo root carries this repo's real runtime, database, and commands. Repo
-facts beat anything general below. If it has no `<!-- quzzar-skills:start -->` block, run the
-`setup` skill first.
+## Keep one contract
 
-## Tool choices are already decided
+Use the agreed wire format. For a new application JSON API, prefer the `ApiResponse`
+contract in `quzzar-workplace`. Preserve published protocols and established client behavior,
+including streaming, binary, callback, and empty responses. Keep validation and business
+rejections distinguishable from service faults. Return safe public errors.
 
-**Which** tool to use is fixed by the stack table in `quzzar-workplace`: bun, Temporal, Deno,
-Supabase, GitHub Actions, Langfuse, Zod, Playwright.
+- Validate input at each external boundary, including business constraints after parsing.
+  Prefer Zod in TypeScript and native types with runtime validation in Rust and Python.
+- Derive bindings from the authoritative contract where practical. Test the actual
+  serialization and failure shapes across consumers. Check shared source in every runtime
+  that consumes it. Automate any required generated copies and keep a single editable source.
+- Use typed, recoverable errors for expected failures. Preserve diagnostic causes privately.
+  Profile performance-sensitive changes against a representative workload.
 
-The list is closed. A second datastore or auth vendor is explicitly out; anything else outside
-the table is an `AskUserQuestion`, not a judgment call.
+## Protect data and access
 
----
+Enforce authorization for user-scoped reads and writes. Check the actual caller identity,
+role, tenant, and permitted transitions. Test denied access and reassignment as well as
+successful operations. Protect invariants at the storage boundary under concurrent writes.
 
-## Two runtimes, and don't mix them up
+For Postgres and Supabase, read [access and migration checks](references/postgres.md).
+Use RLS for exposed user-scoped data. Bound and test privileged operations separately.
+Client applications, including native binaries, must never contain service-role, database,
+model-provider, or telemetry secrets.
 
-- **bun**: runtime *and* package manager for service packages and the workspace root.
-  **Never npm.**
-- **Deno**: the edge-function runtime. **Not bun.**
+Keep live changes compatible with deployed consumers. Expand, verify, release, migrate,
+reconcile, then remove superseded structures when safe. Track deferred cleanup and rollback
+conditions. Obtain the required authorization before production operations or destructive
+changes. New systems without live data need no invented compatibility period.
 
-Check which context you're in before writing a runtime-specific import or a lockfile-touching
-command. Code written for one does not necessarily run on the other.
+## Handle secrets and operations
 
-## Shared schemas across runtimes
+Use the project's secret store and ignored local configuration. Account for each host,
+including CI. Treat a pasted or committed secret as exposed. Avoid repeating it, flag the
+exposure, and arrange authorized revocation or rotation and verification.
 
-Every cross-boundary shape is a Zod schema in the shared schema package: wire shapes, intake,
-agent contracts, and form validation via the RHF resolver. **One schema, validated on both ends.**
+Verify deployment configuration, especially gateway authentication and runtime permissions.
+After an authorized release, smoke-test expected access and rejection at the correct boundary.
+A protected route can intentionally reject a request before the handler runs.
 
-Objects are **parsed** at the boundary, not cast (core guideline 4). Types are derived from
-schemas rather than declared alongside them.
+## Make model calls observable
 
-Two things bite when one package is consumed as source by both runtimes:
+Instrument every application model call, including worker and native-service paths. Prefer
+Langfuse when supported. Reuse a suitable existing provider or telemetry pipeline that
+meets the same requirements. Verify current integration support and any data-handling
+constraints. Avoid adding a separate service solely for a preferred SDK.
 
-- **Relative imports need explicit `.ts` extensions**. Deno rejects extensionless imports, and
-  every tsc consumer then needs `allowImportingTsExtensions`. Type-check against *both* runtimes
-  after touching the shared package, not just the one you're working in.
-- **If a bundler can't reach outside its workdir**, the schemas get copied in-tree instead.
-  That copy is a **build artifact**: gitignored, generated by a script, never hand-edited and
-  never reviewed. A fresh checkout needs the sync run before type-checking will pass.
+Use a shared integration where practical. Record safe operation identifiers, model, provider,
+latency, outcome, and available usage and cost. Add quality signals where useful. Keep
+secrets, personal data, and raw payloads out of traces and logs. Verify delivery with a
+representative call and check the recorded attributes. Configuration alone cannot prove
+coverage. Preserve ordinary application diagnostics outside model traces.
 
-## The single write path
+## Verify behavior
 
-The pattern that makes authorization tractable:
-
-- **Reads** are scoped by RLS policies in Postgres.
-- **No insert/update policies at all** → writes are service-role only → **the API layer is the
-  sole write path.**
-
-This means a client can never write directly, and every mutation goes through one reviewable
-place. Don't add a write policy to work around a hard-to-reach endpoint; that quietly reopens
-the surface the design closes.
-
-Use SECURITY DEFINER helper functions to break membership-table self-recursion in policies, and
-keep visibility resolution in a single function that the SELECT policy calls. That's one place to
-reason about who can see what.
-
-## Enforce invariants in Postgres
-
-Limits, capacity, and uniqueness belong in the database (BEFORE triggers with advisory locks,
-partial unique indexes), not only in application code. Application checks race; the database
-doesn't.
-
-The API layer's job is to *map* a database rejection onto a good response (core guideline 5:
-a limit hit is `fail`, the client's fault, not `error`).
-
-**Keep a repeatable access test** covering the permission matrix, limits, and lockdown, and run
-it after *any* schema, RLS, or permission-function change. Policy changes are the class of edit
-where "it looks right" is worth least.
-
-## Migrations
-
-Migrations are reviewed like code, and must be safe to deploy *before* the code that uses them.
-
-Destructive changes are staged rather than dropped in one step. Core guideline 1 wants dead
-columns gone, and the promotion path in `quzzar-workplace` (`dev → staging → main`) is what makes
-that safe: the removal gets exercised at each stop before it reaches `main`.
-
-## Orchestration
-
-Durable orchestration for long-running pipelines. **One task queue per pipeline, each with its
-own worker entry point**, deliberately separate so a local `pkill` can't cross-kill the other
-workers.
-
-Keep that separation when adding workers; a shared entry point reintroduces the exact problem
-it exists to prevent.
-
-## API design
-
-Every response follows the `ApiResponse<T, F>` shape from `quzzar-workplace` core guideline 5.
-The three-way split is load-bearing: `success`, `fail` (client's fault: validation and business
-rules, per-field in `data`), `error` (server's fault: `message` safe to surface, never leaking
-internals).
-
-## Config and secrets
-
-- Secrets live in gitignored local env files and as platform secrets in production.
-  **Never in the frontend bundle.**
-- **Rotate anything that gets pasted into a chat, ticket, or PR.** Treat exposure as having
-  happened, not as a risk to assess.
-- Each runtime and each host reads secrets differently. When adding one, account for every place
-  it has to exist (local, CI, and the deploy target), or it will fail in exactly the one you
-  forgot.
-
-## Deploy
-
-Verify deploy configuration explicitly rather than trusting defaults. A per-function auth
-setting that defaults the wrong way will silently gateway-lock a function on its *next* deploy,
-long after the change that caused it.
-
-**Smoke-test after deploying.** An unauthenticated request should return your handler's own
-response, not the platform's. That distinction is what tells you the function is actually
-reachable.
-
-## Observability
-
-Langfuse for tracing and quality scores on pipeline runs.
-
-Never put PII, tokens, or full request payloads in a trace or a log. Logging is wanted
-(`quzzar-workplace` error handling). Logging secrets is not.
-
-## Testing
-
-Playwright, end-to-end against a running app, per `quzzar-workplace`.
-
-Note the gap: an e2e-first tool only reaches backend surface exposed through a request path.
-Workflows, activities, and permission policies that no request touches need their own coverage.
-The access test above is part of that answer.
-
----
-
-## Rules
-
-- The stack list is closed. A second datastore or auth vendor is out.
-- **Never npm.** bun for service packages and the workspace root; Deno for edge functions.
-- Reads via RLS, writes service-role only, through one path. Don't add a write policy.
-- Invariants belong in Postgres, not only in application code.
-- Every cross-boundary shape is a Zod schema, parsed at the boundary, shared by both ends.
-- Every response is `ApiResponse<T, F>`. `fail` is the client's fault, `error` is ours.
-- Rotate any secret that gets pasted anywhere.
-- `CLAUDE.md` overrides this file. It holds the facts of the repo in front of you.
-- Deleting an unused endpoint means deleting its schema, tests, types, and policies too
-  (core guideline 1).
+Run the project's compiler, lint, and test checks for each affected workspace. Test the
+actual access path, contracts, migrations, workflow retries, and failure cases in scope.
+Use browser journeys for exposed features and direct tests for jobs, activities, or policies
+those journeys cannot reach. Report what was exercised and any release or migration steps
+still pending.

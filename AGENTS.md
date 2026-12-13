@@ -3,13 +3,10 @@
 <!-- quzzar-skills:start -->
 ## Agent skills
 
-Before starting work, read `.agents/skills/quzzar-workplace/SKILL.md`. Before changing
-frontend behavior, read `quzzar-frontend`; for APIs, database, or edge functions, read
-`quzzar-backend`. Both live under `.agents/skills/`. For visual work, also read
-`quzzar-design` and render, inspect, and screenshot the result.
-
-The five skills are installed from `Quzzar/skills`; provenance is recorded in
-`.agents/skill-sources.json`. In this Codex repository, upstream references to
+Resolve project skills from `.agents/skills/` (synced from `Quzzar/skills` v0.10.0):
+`quzzar-workplace` (standards), `quzzar-frontend` (client), `quzzar-backend` (APIs/DB/edge
+functions), `quzzar-design` (visual critique/direction), and `quzzar-ui-ux-design` (new
+screens or major redesigns). Render, inspect, and screenshot visual changes before handoff. In this Codex repository, upstream references to
 `CLAUDE.md` mean `AGENTS.md`, and `.claude/launch.json` means `.agents/launch.json`.
 Use the available terminal/browser tools. The Matt Pocock toolkit is already installed
 in Codex; do not run the upstream Claude-specific plugin commands here.
