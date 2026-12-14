@@ -724,7 +724,13 @@ function isTrainedInAdjValue(varId: StoreID, operation: OperationAdjValue, optio
   }
 
   // If character is at least trained in skill, give another skill selection
-  let variable = getVariables(varId)[operation.data.variable] as VariableProf;
+  let variable = getVariables(varId)[operation.data.variable] as VariableProf | undefined;
+  if (!variable) {
+    // The grant can reference a lore/skill variable that has not been
+    // materialized yet; adjVariable in runAdjValue creates it. Do not crash
+    // while inspecting a variable that does not exist yet.
+    return false;
+  }
   // Conditional branches only execute in the conditional round, after every numeric skill
   // increase from every level has already been applied. Compiling increases here would count
   // increases that are meant to stack on top of this very grant (e.g. a swashbuckler style's
