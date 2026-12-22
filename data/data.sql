@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict cVhzPSAZmpa41ibPF8RqfuweteClmznezFkFHqantfcZWgps5VD72FKBKJnWlnz
+\restrict awqShYg3Fk55l82EcMsJ3iOLKfbxyZx0jjbpLT45DDj9MXlzKg2XeieXwPxx0h9
 
 -- Dumped from database version 16.16 (Debian 16.16-1.pgdg13+1)
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -29372,7 +29372,7 @@ COPY public.versatile_heritage (id, created_at, name, rarity, description, trait
 -- Name: ability_block_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.ability_block_id_seq', 62361, true);
+SELECT pg_catalog.setval('public.ability_block_id_seq', 62363, true);
 
 
 --
@@ -29428,7 +29428,7 @@ SELECT pg_catalog.setval('public.class_id_seq', 358, true);
 -- Name: content_source_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.content_source_id_seq', 929, true);
+SELECT pg_catalog.setval('public.content_source_id_seq', 931, true);
 
 
 --
@@ -29456,7 +29456,7 @@ SELECT pg_catalog.setval('public.encounter_id_seq', 1, false);
 -- Name: item_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.item_id_seq', 25184, true);
+SELECT pg_catalog.setval('public.item_id_seq', 25190, true);
 
 
 --
@@ -29498,5 +29498,5 @@ SELECT pg_catalog.setval('public.versatile_heritage_id_seq', 110, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict cVhzPSAZmpa41ibPF8RqfuweteClmznezFkFHqantfcZWgps5VD72FKBKJnWlnz
+\unrestrict awqShYg3Fk55l82EcMsJ3iOLKfbxyZx0jjbpLT45DDj9MXlzKg2XeieXwPxx0h9
 
