@@ -878,15 +878,37 @@ async function executeCharacterOperations(
       }
     }
 
-    let characterResults = await _executeOps(
-      'CHARACTER',
-      'character',
-      character.options?.custom_operations ? (character.custom_operations ?? []) : [],
-      options,
-      'Custom',
-      undefined,
-      character.level
-    );
+    // Character-scoped operations run at the character's level by default. A
+    // skill training can pin the level it was earned so the skill progression
+    // orders it before later increases; group consecutive operations that share
+    // a level to keep the existing execution order for every other case.
+    const customOperations = character.options?.custom_operations
+      ? (character.custom_operations ?? [])
+      : [];
+    const customOperationGroups: { level: number; operations: Operation[] }[] = [];
+    for (const operation of customOperations) {
+      const level =
+        operation.type === 'adjValue' && operation.level !== undefined
+          ? operation.level
+          : character.level;
+      const previous = customOperationGroups.at(-1);
+      if (previous && previous.level === level) previous.operations.push(operation);
+      else customOperationGroups.push({ level, operations: [operation] });
+    }
+    const characterResults: OperationResult[] = [];
+    for (const group of customOperationGroups) {
+      characterResults.push(
+        ...(await _executeOps(
+          'CHARACTER',
+          'character',
+          group.operations,
+          options,
+          'Custom',
+          undefined,
+          group.level
+        ))
+      );
+    }
 
     let classResults: OperationResult[] = [];
     if (class_) {
